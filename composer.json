@@ -13,6 +13,9 @@
     "psr-4": {
       "Tualo\\Office\\VoteManagerDataCheck\\": "src/"
     },
-    "files": ["src/functions.php"]
-  }
+    "files": [
+      "src/functions.php"
+    ]
+  },
+  "version": "1.0.1"
 }
