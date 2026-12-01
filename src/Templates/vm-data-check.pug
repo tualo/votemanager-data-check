@@ -1,0 +1,97 @@
+include vm-data-check-config
+- var dc = vm_data_check(check_access, dcTestMode)
+doctype html
+html(lang='de')
+    head
+        meta(charset='utf-8')
+        meta(name='viewport', content='width=device-width, initial-scale=1')
+        title= dcTitle
+        link(rel='stylesheet', href=dcStylesheet)
+    body.dc
+        header.dc-header
+            .dc-shell.dc-header__inner
+                if dcLogoUrl
+                    img.dc-logo(src=dcLogoUrl, alt=dcLogoAlt)
+                else if dcOrganisation
+                    span= dcOrganisation
+                span= dcTitle
+        main.dc-shell.dc-main
+            section.dc-card
+                p.dc-eyebrow= dcEyebrow
+                if dc.error
+                    p.dc-error(role='alert')= dc.error
+
+                case dc.step
+                    when 'login'
+                        h1= dcTitle
+                        p Prüfen Sie den gespeicherten Wirtschaftsschwerpunkt Ihres Unternehmens. Den Zugangscode finden Sie in Ihrem Anschreiben.
+                        form(method='post')
+                            input(type='hidden', name='csrf', value=dc.csrf)
+                            label(for='dc-code') Zugangscode (Pflichtfeld)
+                            input#dc-code(type='password', name='access_code', required, maxlength='128', autocomplete='off', spellcheck='false')
+                            button(type='submit', name='action', value='login') Datencheck starten
+                    when 'review'
+                        h1 Ihre Daten
+                        p Für Ihr Unternehmen ist folgender Wirtschaftsschwerpunkt hinterlegt:
+                        p.dc-value= dc.original
+                        form(method='post')
+                            input(type='hidden', name='csrf', value=dc.csrf)
+                            fieldset
+                                legend Trifft diese Angabe zu?
+                                label.dc-option
+                                    input(type='radio', name='decision', value='confirm', required)
+                                    span Ja, der Wirtschaftsschwerpunkt stimmt.
+                                label.dc-option
+                                    input(type='radio', name='decision', value='change')
+                                    span Nein, ich möchte einen anderen Schwerpunkt angeben.
+                                label.dc-option
+                                    input(type='radio', name='decision', value='closed')
+                                    span Das Unternehmen besteht nicht mehr.
+                            button(type='submit', name='action', value='review') Weiter
+                    when 'search'
+                        h1 Wirtschaftszweig auswählen
+                        p Suchen Sie nach dem Code oder der Bezeichnung eines Wirtschaftszweigs.
+                        form.dc-search(method='post')
+                            input(type='hidden', name='csrf', value=dc.csrf)
+                            label(for='dc-query') Suchbegriff
+                            .dc-search__controls
+                                input#dc-query(type='search', name='query', maxlength='100', value=dc.query)
+                                button(type='submit', name='action', value='search') Suchen
+                        if dc.more_choices
+                            p Es werden die ersten 50 Treffer angezeigt. Mit einem genaueren Suchbegriff können Sie die Auswahl eingrenzen.
+                        else if !dc.choices.length
+                            p Für diesen Suchbegriff wurden keine Wirtschaftszweige gefunden.
+                        form(method='post')
+                            input(type='hidden', name='csrf', value=dc.csrf)
+                            label(for='dc-nace') Wirtschaftszweig
+                            select#dc-nace(name='nace_code', aria-describedby='dc-nace-hint')
+                                option(value='') Keine Auswahl – Tätigkeit im Freitext beschreiben
+                                each choice in dc.choices
+                                    option(value=choice.code)= choice.code + ' – ' + choice.label
+                            p#dc-nace-hint Wenn kein Wirtschaftszweig passt, lassen Sie die Auswahl leer und klicken Sie auf „Weiter“.
+                            button(type='submit', name='action', value='choose') Weiter
+                    when 'description'
+                        h1 Tätigkeit beschreiben
+                        form(method='post')
+                            input(type='hidden', name='csrf', value=dc.csrf)
+                            label(for='dc-description') Wirtschaftlicher Schwerpunkt (Pflichtfeld)
+                            textarea#dc-description(name='description', rows='5', maxlength='2000', required)= dc.description
+                            button(type='submit', name='action', value='describe') Weiter
+                    when 'summary'
+                        include vm-data-check-summary
+                    when 'submitted'
+                        h1 Vielen Dank
+                        p Ihre Rückmeldung wurde übermittelt.
+                    when 'already-submitted'
+                        h1 Rückmeldung bereits eingereicht
+                        p Für dieses Unternehmen liegt bereits eine Rückmeldung vor.
+                    default
+                        h1 Datencheck nicht verfügbar
+            if dcFaqUrl
+                p.dc-help
+                    a(href=dcFaqUrl) Häufige Fragen zum Datencheck
+        if dcFooterLinks.length
+            footer.dc-footer
+                nav.dc-shell.dc-footer__links(aria-label='Rechtliche Informationen')
+                    each item in dcFooterLinks
+                        a(href=item.href)= item.label

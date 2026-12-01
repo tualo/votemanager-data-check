@@ -1,0 +1,18 @@
+{
+  "name": "tualo/votemanager-data-check",
+  "description": "Datencheck für das tualo-CMS",
+  "type": "library",
+  "require": {
+    "php": ">=8.2",
+    "ext-mbstring": "*",
+    "ext-mysqli": "*",
+    "tualo/cms": "^1.2",
+    "tualo/sass": "^1.0.20"
+  },
+  "autoload": {
+    "psr-4": {
+      "Tualo\\Office\\VoteManagerDataCheck\\": "src/"
+    },
+    "files": ["src/functions.php"]
+  }
+}

@@ -1,0 +1,128 @@
+<?php
+
+use Pug\Pug;
+use Tualo\Office\Basic\MYSQL\Database;
+use Tualo\Office\VoteManagerDataCheck\Commands\Setup;
+use Tualo\Office\VoteManagerDataCheck\Pug\CheckAccess;
+use Tualo\Office\VoteManagerDataCheck\Workflow;
+
+if ($argc !== 3 || !getenv('DC_TEST_DB_PASSWORD')) {
+    throw new RuntimeException('Usage: DC_TEST_DB_PASSWORD=... php tests/integration.php <autoload.php> <port>');
+}
+$loader = require $argv[1];
+$loader->addPsr4('Tualo\\Office\\VoteManagerDataCheck\\', __DIR__ . '/../src/');
+require_once __DIR__ . '/../src/functions.php';
+
+function expect(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+$db = new Database('dc_test', getenv('DC_TEST_DB_PASSWORD'), 'dc_test', '127.0.0.1', (int) $argv[2]);
+$sql = $db->mysqli;
+expect($sql->query('show tables')->num_rows === 0, 'Use an empty, disposable dc_test database');
+$sql->query('create table ds_pug_templates (id varchar(50) primary key, name varchar(50), note text, template longtext)');
+$sql->query('create table scss (filename varchar(255) primary key, content longtext)');
+$sql->query('create table tualocms_page (
+    tualocms_page varchar(36) primary key, path varchar(255), pug_file varchar(50), title text,
+    foreign key (pug_file) references ds_pug_templates (id)
+)');
+Setup::install($db, false);
+expect((int) $sql->query('select count(*) from ds_pug_templates')->fetch_row()[0] === 3, 'Pug templates installed');
+expect($sql->query('select path from tualocms_page')->fetch_row()[0] === '/datencheck', 'CMS page installed');
+$sql->query("update ds_pug_templates set template = 'custom' where id = 'vm-data-check-config'");
+$sql->query("update scss set content = 'custom'");
+$sql->query("update tualocms_page set title = 'custom'");
+Setup::install($db, false);
+expect($sql->query("select template from ds_pug_templates where id = 'vm-data-check-config'")->fetch_row()[0] === 'custom', 'Template customization kept');
+expect($sql->query('select content from scss')->fetch_row()[0] === 'custom', 'SCSS customization kept');
+Setup::install($db, true);
+expect(str_contains($sql->query("select template from ds_pug_templates where id = 'vm-data-check-config'")->fetch_row()[0], 'dcTestMode = false'), 'Force restored Pug');
+expect(str_contains($sql->query('select content from scss')->fetch_row()[0], '.dc-card'), 'Force restored SCSS');
+expect($sql->query('select title from tualocms_page')->fetch_row()[0] === 'custom', 'Force kept the existing page');
+
+$sql->query("insert into vm_nace_codes values ('01.01', 'Landwirtschaft'), ('02.02', 'Forstwirtschaft')");
+$sql->query("insert into vm_company_data values
+    ('confirm', '01.01', 1), ('change', '01.01', 1), ('free', '01.01', 1),
+    ('closed', '01.01', 1), ('real', '01.01', 0)");
+foreach (['confirm', 'change', 'free', 'closed', 'real'] as $id) {
+    $sql->execute_query('insert into vm_access_codes values (unhex(?), ?)', [hash('sha256', $id . '1'), $id]);
+}
+$sql->query("insert into vm_access_codes values (unhex(sha2('confirm2', 256)), 'confirm')");
+
+$pug = new Pug(['basedir' => __DIR__ . '/../src/Templates']);
+$check = CheckAccess::register()['function'];
+$workflow = new Workflow($sql);
+$render = static fn(array $view): string => $pug->renderFile('vm-data-check', [
+    'check_access' => $check,
+    'vm_data_check' => static fn(callable $access, bool $mode): array => $view,
+]);
+
+$state = [];
+$request = static function (?array $form = null, bool $testMode = true) use ($workflow, $check, &$state): array {
+    if ($form !== null) {
+        $form += ['csrf' => $state['csrf'] ?? ''];
+    }
+    return $workflow->handle($form, $state, $check, $testMode);
+};
+$contact = [
+    'first_name' => 'Erika',
+    'last_name' => 'Muster',
+    'company_role' => 'Geschäftsführung',
+    'email' => 'test@example.invalid',
+];
+
+$request(null, false);
+expect($request(['action' => 'login', 'access_code' => 'confirm1'], false)['step'] === 'login', 'Default mode did not grant access');
+$view = $request();
+expect(str_contains($render($view), 'Datencheck starten'), 'Login rendered');
+foreach (['unknown1', 'confirm2', 'real1'] as $invalid) {
+    expect($request(['action' => 'login', 'access_code' => $invalid])['step'] === 'login', 'Invalid test code refused: ' . $invalid);
+}
+expect($request(['action' => 'login', 'access_code' => 'confirm1', 'csrf' => 'bad'])['step'] === 'login', 'Invalid CSRF refused');
+
+foreach (['confirm' => 'confirm', 'change' => 'change', 'free' => 'change', 'closed' => 'closed'] as $id => $decision) {
+    $request();
+    $view = $request(['action' => 'login', 'access_code' => $id . '1']);
+    expect($view['step'] === 'review' && str_contains($render($view), 'Landwirtschaft (01.01)'), 'Stored activity displayed');
+    expect($request(['action' => 'submit'] + $contact)['step'] === 'review', 'Direct submit could not skip review');
+    $view = $request(['action' => 'review', 'decision' => $decision]);
+    if ($decision === 'change') {
+        expect($view['step'] === 'search', 'Change starts with a search');
+        foreach (['02.02', 'Forst'] as $query) {
+            $view = $request(['action' => 'search', 'query' => $query]);
+            expect(array_column($view['choices'], 'code') === ['02.02'], 'Filtered by code and label');
+            expect(str_contains($render($view), '02.02 – Forstwirtschaft'), 'Search choice rendered');
+        }
+        $view = $request(['action' => 'choose', 'nace_code' => $id === 'free' ? '' : '02.02']);
+        if ($id === 'free') {
+            expect($view['step'] === 'description', 'Empty choice opened the description step');
+            expect(str_contains($render($view), 'Tätigkeit beschreiben'), 'Description step rendered');
+            $view = $request(['action' => 'describe', 'description' => ' ']);
+            expect($view['step'] === 'description' && $view['error'] !== '', 'Blank description refused');
+            $view = $request(['action' => 'describe', 'description' => '<Tätigkeit>']);
+            expect(str_contains($render($view), '&lt;Tätigkeit&gt;'), 'Description rendered as text');
+        }
+    }
+    expect($view['step'] === 'summary' && str_contains($render($view), 'Ihre Kontaktdaten'), 'Summary with contact form rendered');
+    $invalidEmail = $request(['action' => 'submit', 'email' => 'ungültig'] + $contact);
+    expect($invalidEmail['step'] === 'summary' && $invalidEmail['error'] !== '', 'Invalid email refused');
+    $view = $request(['action' => 'submit'] + $contact);
+    expect($state === [] && $view['step'] === 'submitted' && str_contains($render($view), 'Vielen Dank'), 'Response saved');
+    $request();
+    $view = $request(['action' => 'login', 'access_code' => $id . '1']);
+    expect($view['step'] === 'already-submitted', 'Another response cannot be entered');
+}
+
+$rows = $sql->query('select company_id, decision, original_nace_code, requested_nace_code, activity_description, phone
+    from vm_company_data_response order by company_id')->fetch_all();
+expect($rows === [
+    ['change', 'change', '01.01', '02.02', null, null],
+    ['closed', 'closed', '01.01', null, null, null],
+    ['confirm', 'confirm', '01.01', null, null, null],
+    ['free', 'change', '01.01', null, '<Tätigkeit>', null],
+], 'Each decision stored the correct response');
+expect((int) $sql->query("select count(*) from vm_company_data where nace_code = '01.01'")->fetch_row()[0] === 5, 'Master data remained unchanged');
+echo "Data check installation and workflow passed.\n";
