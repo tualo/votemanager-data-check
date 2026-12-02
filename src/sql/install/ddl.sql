@@ -4,27 +4,38 @@ create table if not exists vm_nace_codes (
     code varchar(16) not null,
     label varchar(255) not null,
     primary key (code)
-) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
+);
 
 create table if not exists vm_company_data (
     id varchar(64) not null,
     nace_code varchar(16) not null,
     is_test tinyint not null default 0,
+
+    wahlgruppe integer default 0,
+    wahlbezirk integer default 0,
+
+    firma_1 varchar(255) not null default '',
+    firma_2 varchar(255) not null default '',
+    firma_3 varchar(255) not null default '',
+    firma_4 varchar(255) not null default '',
+    firma_5 varchar(255) not null default '',
+    firma_6 varchar(255) not null default '',
+
     primary key (id),
     constraint fk_vm_company_nace foreign key (nace_code) references vm_nace_codes (code),
     constraint ck_vm_company_test check (is_test in (0, 1))
-) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
+) ;
 
 create table if not exists vm_access_codes (
     code_hash binary(32) not null,
     company_id varchar(64) not null,
     primary key (code_hash),
     constraint fk_vm_access_company foreign key (company_id) references vm_company_data (id)
-) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
+) ;
 
 create table if not exists vm_company_data_response (
     company_id varchar(64) not null,
-    decision enum('confirm', 'change', 'closed') not null,
+    decision enum('confirm', 'change', 'closed', 'admin_confirm') not null,
     original_nace_code varchar(16) not null,
     requested_nace_code varchar(16) null,
     activity_description varchar(2000) null,
@@ -41,5 +52,6 @@ create table if not exists vm_company_data_response (
     constraint ck_vm_response_decision check (
         (decision = 'change' and ((requested_nace_code is null) <> (activity_description is null)))
         or (decision in ('confirm', 'closed') and requested_nace_code is null and activity_description is null)
+        or (decision = 'admin_confirm' and requested_nace_code is null and activity_description is null)
     )
-) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
+) ;
