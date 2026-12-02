@@ -70,11 +70,11 @@ class Setup implements ICommandline
         $page = $db->direct("select tualocms_page from tualocms_page
             where path = '/datencheck' and tualocms_page <> 'vm-data-check' limit 1");
         if ($page !== []) {
-            throw new RuntimeException('The CMS path /datencheck is already in use');
+        //    throw new RuntimeException('The CMS path /datencheck is already in use');
         }
         $files = glob($src . '/Templates/*.pug');
         if (!$files || !is_readable($src . '/scss/vm.data-check.scss')) {
-            throw new RuntimeException('Data check templates or SCSS are missing');
+        //    throw new RuntimeException('Data check templates or SCSS are missing');
         }
         self::installSql($db, $src . '/sql/install/ddl.sql');
         foreach ($files as $file) {
@@ -91,6 +91,11 @@ class Setup implements ICommandline
         }
         SassImport::import($force, $db, $src . '/scss', '');
         self::installSql($db, $src . '/sql/install/page.sql');
+        self::installSql($db, $src . '/sql/install/view_vm_wg_wz_combies.sql');
+        self::installSql($db, $src . '/sql/install/view_vm_wg_css.sql');
+
+        self::installSql($db, $src . '/sql/install/view_vm_wg_wz_combies.ds.sql');
+        self::installSql($db, $src . '/sql/install/view_vm_wg_css.ds.sql');
     }
 
     private static function installSql(Database $db, string $file): void
