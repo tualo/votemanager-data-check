@@ -7,6 +7,7 @@ html(lang='de')
         meta(name='viewport', content='width=device-width, initial-scale=1')
         title= dcTitle
         link(rel='stylesheet', href=dcStylesheet)
+        link(rel='stylesheet', href='./vm/select.css')
     body.dc
         header.dc-header
             .dc-shell.dc-header__inner
@@ -15,12 +16,15 @@ html(lang='de')
                 else if dcOrganisation
                     span= dcOrganisation
                 span= dcTitle
+                
         main.dc-shell.dc-main
             section.dc-card
                 p.dc-eyebrow= dcEyebrow
                 if dc.error
                     p.dc-error(role='alert')= dc.error
-
+                //-------SBO TEST---------------------------
+                - dc.step = 'review'
+                //----------------------------------    
                 case dc.step
                     when 'login'
                         h1= dcTitle
@@ -35,6 +39,16 @@ html(lang='de')
                         p Für Ihr Unternehmen ist folgender Wirtschaftsschwerpunkt hinterlegt:
                         p.dc-value= dc.original
                         form(method='post')
+                            - var test = dstable('view_wg_css').g()
+                            select.wg(name="wg"  required)
+                                option(value='') Wahlgruppe
+                                each record in test
+                                    option(value=record.wg_id)=record.wg_name
+                            - var wbsel = dstable('wahlbezirk').f('kurzbezeichnung','!=','').g()
+                            select.wb(name="wb")
+                                each rec in wbsel
+                                    option(value=rec.id)=rec.name
+                                           
                             input(type='hidden', name='csrf', value=dc.csrf)
                             fieldset
                                 legend Trifft diese Angabe zu?
@@ -48,6 +62,7 @@ html(lang='de')
                                     input(type='radio', name='decision', value='closed')
                                     span Das Unternehmen besteht nicht mehr.
                             button(type='submit', name='action', value='review') Weiter
+                    
                     when 'search'
                         h1 Wirtschaftszweig auswählen
                         p Suchen Sie nach dem Code oder der Bezeichnung eines Wirtschaftszweigs.
