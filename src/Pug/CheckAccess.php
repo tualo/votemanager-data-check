@@ -14,20 +14,39 @@ class CheckAccess implements IPUGFunction
         ];
     }
 
-    public static function check(\mysqli $db, string $code, bool $testMode): ?string
+    /**
+     * @return array{company_id: string, pwgen_user: string, pwgen_hash: string}|null
+     */
+    public static function check(\mysqli $db, string $login, bool $testMode): ?array
     {
-        if (!$testMode || !str_ends_with($code, '1')) {
+        if (strlen($login) !== 13) {
             return null;
         }
 
-        $hash = hash('sha256', $code);
+        $username = substr($login, 0, 8);
+        $password = substr($login, 8, 5);
         $row = $db->execute_query(
-            'select a.company_id from vm_access_codes a
+            'select a.company_id, a.pwgen_user, a.pwgen_hash from vm_access_codes a
              join vm_company_data c on c.id = a.company_id
-             where a.code_hash = unhex(?) and c.is_test = 1',
-            [$hash]
+             where a.pwgen_user = ? and a.pwgen_hash is not null
+               and (? = 0 or c.is_test = 1)',
+            [$username, (int) $testMode]
         )->fetch_assoc();
 
-        return $row === null ? null : $hash;
+        if (
+            $row === null
+            || !is_string($row['pwgen_user'])
+            || strlen($row['pwgen_user']) !== 8
+            || !is_string($row['pwgen_hash'])
+            || !password_verify($password, $row['pwgen_hash'])
+        ) {
+            return null;
+        }
+
+        return [
+            'company_id' => $row['company_id'],
+            'pwgen_user' => $row['pwgen_user'],
+            'pwgen_hash' => $row['pwgen_hash'],
+        ];
     }
 }

@@ -27,9 +27,14 @@ create table if not exists vm_company_data (
 ) ;
 
 create table if not exists vm_access_codes (
-    code_hash binary(32) not null,
+    pwgen_user	varchar(20),
+    pwgen_id	varchar(20),
+    pwgen_hash	varchar(80),
+    id	varchar(80) not null,
     company_id varchar(64) not null,
-    primary key (code_hash),
+    primary key (company_id),
+    constraint uq_vm_access_codes_pwgen_user unique (pwgen_user),
+    constraint uq_vm_access_codes_pwgen_id unique (pwgen_id),
     constraint fk_vm_access_company foreign key (company_id) references vm_company_data (id)
 ) ;
 

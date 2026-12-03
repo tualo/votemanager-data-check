@@ -30,37 +30,49 @@ class Workflow
             $action = null;
         }
 
-        if (!isset($state['code_hash']) && $action === 'login') {
-            $code = self::text($post, 'access_code');
-            $hash = $code !== '' && strlen($code) <= 128 ? $checkAccess($this->db, $code, $testMode) : null;
-            if ($hash === null) {
-                $view['error'] = 'Der Zugangscode ist ungültig oder der Zugang ist nicht freigeschaltet.';
+        if (!isset($state['access_hash']) && $action === 'login') {
+            $login = self::text($post, 'access_code');
+            $credentials = strlen($login) === 13 ? $checkAccess($this->db, $login, $testMode) : null;
+            if (
+                !is_array($credentials)
+                || !is_string($credentials['company_id'] ?? null)
+                || $credentials['company_id'] === ''
+                || !is_string($credentials['pwgen_user'] ?? null)
+                || strlen($credentials['pwgen_user']) !== 8
+                || !is_string($credentials['pwgen_hash'] ?? null)
+                || $credentials['pwgen_hash'] === ''
+            ) {
+                $view['error'] = 'Benutzername oder Passwort ist ungültig oder der Zugang ist nicht freigeschaltet.';
                 return $view;
             }
-            $state['code_hash'] = $hash;
+            $state['company_id'] = $credentials['company_id'];
+            $state['access_user'] = $credentials['pwgen_user'];
+            $state['access_hash'] = hash('sha256', $credentials['pwgen_hash']);
             $state['step'] = 'review';
             $state['csrf'] = $view['csrf'] = bin2hex(random_bytes(32));
             $action = null;
         }
-        if (!isset($state['code_hash'])) {
+        if (!isset($state['access_hash'], $state['access_user'], $state['company_id'])) {
             if ($action !== null) {
-                $view['error'] = 'Bitte melden Sie sich mit Ihrem Zugangscode an.';
+                $view['error'] = 'Bitte melden Sie sich mit Benutzername und Passwort an.';
             }
             return $view;
         }
 
         $company = $this->db->execute_query(
-            'select c.id, n.code, n.label, r.company_id as submitted
+            'select c.id,c.wahlbezirk,c.wahlgruppe, n.code, n.label, r.company_id as submitted
              from vm_access_codes a
              join vm_company_data c on c.id = a.company_id
              join vm_nace_codes n on n.code = c.nace_code
              left join vm_company_data_response r on r.company_id = c.id
-             where a.code_hash = unhex(?) and (? = 0 or c.is_test = 1)',
-            [$state['code_hash'], (int) $testMode]
+             where a.company_id = ? and a.pwgen_user = ?
+               and unhex(sha2(a.pwgen_hash, 256)) = unhex(?)
+               and (? = 0 or c.is_test = 1)',
+            [$state['company_id'], $state['access_user'], $state['access_hash'], (int) $testMode]
         )->fetch_assoc();
-        if ($company === null || (isset($state['company_id']) && (
-            $state['company_id'] !== $company['id'] || $state['original_code'] !== $company['code']
-        ))) {
+        if ($company === null || (
+            isset($state['original_code']) && $state['original_code'] !== $company['code']
+        )) {
             $state = ['test_mode' => $testMode, 'csrf' => bin2hex(random_bytes(32))];
             $view['error'] = 'Die Daten sind nicht mehr verfügbar oder wurden aktualisiert. Bitte starten Sie erneut.';
             $view['csrf'] = $state['csrf'];
@@ -73,6 +85,8 @@ class Workflow
         $state['company_id'] = $company['id'];
         $state['original_code'] = $company['code'];
         $view['original'] = $company['label'] . ' (' . $company['code'] . ')';
+        $view['wahlbezirk'] = $company['wahlbezirk'];
+        $view['wahlgruppe'] = $company['wahlgruppe'];   
 
         $allowedActions = match ($state['step']) {
             'review' => ['review'],
@@ -195,12 +209,15 @@ class Workflow
                   first_name, last_name, company_role, phone, email)
                  select c.id, c.nace_code, ?, ?, ?, ?, ?, ?, ?, ?
                  from vm_access_codes a join vm_company_data c on c.id = a.company_id
-                 where a.code_hash = unhex(?) and c.id = ? and c.nace_code = ? and (? = 0 or c.is_test = 1)',
+                 where a.company_id = ? and a.pwgen_user = ?
+                   and unhex(sha2(a.pwgen_hash, 256)) = unhex(?)
+                   and c.id = ? and c.nace_code = ? and (? = 0 or c.is_test = 1)',
                 [
                     $state['decision'], $state['requested_code'] ?? null, $state['description'] ?? null,
                     $contact['first_name'], $contact['last_name'], $contact['company_role'],
                     $contact['phone'] !== '' ? $contact['phone'] : null, $contact['email'],
-                    $state['code_hash'], $state['company_id'], $state['original_code'], (int) $testMode,
+                    $state['company_id'], $state['access_user'], $state['access_hash'],
+                    $state['company_id'], $state['original_code'], (int) $testMode,
                 ]
             );
             if ($ok !== true) {

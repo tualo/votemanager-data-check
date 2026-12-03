@@ -44,13 +44,22 @@ expect(str_contains($sql->query('select content from scss')->fetch_row()[0], '.d
 expect($sql->query('select title from tualocms_page')->fetch_row()[0] === 'custom', 'Force kept the existing page');
 
 $sql->query("insert into vm_nace_codes values ('01.01', 'Landwirtschaft'), ('02.02', 'Forstwirtschaft')");
-$sql->query("insert into vm_company_data values
+$sql->query("insert into vm_company_data (id, nace_code, is_test) values
     ('confirm', '01.01', 1), ('change', '01.01', 1), ('free', '01.01', 1),
     ('closed', '01.01', 1), ('real', '01.01', 0)");
-foreach (['confirm', 'change', 'free', 'closed', 'real'] as $id) {
-    $sql->execute_query('insert into vm_access_codes values (unhex(?), ?)', [hash('sha256', $id . '1'), $id]);
+$testCredentials = [
+    'confirm' => ['CONFIRM1', 'ID000001', 'AB123'],
+    'change' => ['CHANGE01', 'ID000002', 'CD456'],
+    'free' => ['FREE0001', 'ID000003', 'EF789'],
+    'closed' => ['CLOSED01', 'ID000004', 'GH234'],
+    'real' => ['REAL0001', 'ID000005', 'JK567'],
+];
+foreach ($testCredentials as $companyId => [$username, $pwgenId, $password]) {
+    $sql->execute_query(
+        'insert into vm_access_codes (pwgen_user, pwgen_id, pwgen_hash, id, company_id) values (?, ?, ?, ?, ?)',
+        [$username, $pwgenId, password_hash($password, PASSWORD_BCRYPT), $companyId, $companyId]
+    );
 }
-$sql->query("insert into vm_access_codes values (unhex(sha2('confirm2', 256)), 'confirm')");
 
 $pug = new Pug(['basedir' => __DIR__ . '/../src/Templates']);
 $check = CheckAccess::register()['function'];
@@ -67,6 +76,7 @@ $request = static function (?array $form = null, bool $testMode = true) use ($wo
     }
     return $workflow->handle($form, $state, $check, $testMode);
 };
+$login = static fn(string $companyId): string => $testCredentials[$companyId][0] . $testCredentials[$companyId][2];
 $contact = [
     'first_name' => 'Erika',
     'last_name' => 'Muster',
@@ -75,17 +85,31 @@ $contact = [
 ];
 
 $request(null, false);
-expect($request(['action' => 'login', 'access_code' => 'confirm1'], false)['step'] === 'login', 'Default mode did not grant access');
+expect($request(['action' => 'login', 'access_code' => $login('confirm')], false)['step'] === 'review', 'Valid credentials did not grant access');
+expect(!in_array($testCredentials['confirm'][2], $state, true), 'Plaintext password was stored in session');
+expect(strlen($state['access_hash']) === 64, 'Session did not store only a credential fingerprint');
+$state = [];
+$request(null, true);
 $view = $request();
-expect(str_contains($render($view), 'Datencheck starten'), 'Login rendered');
-foreach (['unknown1', 'confirm2', 'real1'] as $invalid) {
-    expect($request(['action' => 'login', 'access_code' => $invalid])['step'] === 'login', 'Invalid test code refused: ' . $invalid);
+expect(str_contains($render($view), 'Benutzername und Passwort (13 Zeichen)'), 'Login form rendered');
+foreach ([
+    'UNKNOWN1AB123',
+    $testCredentials['confirm'][0] . 'ZZ999',
+    $testCredentials['real'][0] . $testCredentials['real'][2],
+    substr($login('confirm'), 0, 12),
+] as $invalid) {
+    expect($request(['action' => 'login', 'access_code' => $invalid])['step'] === 'login', 'Invalid credentials were accepted');
 }
+$state = [];
+$request(null, false);
+expect($request(['action' => 'login', 'access_code' => $login('real')], false)['step'] === 'review', 'Valid non-test credentials were refused outside test mode');
+$state = [];
+$request(null, true);
 expect($request(['action' => 'login', 'access_code' => 'confirm1', 'csrf' => 'bad'])['step'] === 'login', 'Invalid CSRF refused');
 
 foreach (['confirm' => 'confirm', 'change' => 'change', 'free' => 'change', 'closed' => 'closed'] as $id => $decision) {
     $request();
-    $view = $request(['action' => 'login', 'access_code' => $id . '1']);
+    $view = $request(['action' => 'login', 'access_code' => $login($id)]);
     expect($view['step'] === 'review' && str_contains($render($view), 'Landwirtschaft (01.01)'), 'Stored activity displayed');
     expect($request(['action' => 'submit'] + $contact)['step'] === 'review', 'Direct submit could not skip review');
     $view = $request(['action' => 'review', 'decision' => $decision]);
@@ -112,7 +136,7 @@ foreach (['confirm' => 'confirm', 'change' => 'change', 'free' => 'change', 'clo
     $view = $request(['action' => 'submit'] + $contact);
     expect($state === [] && $view['step'] === 'submitted' && str_contains($render($view), 'Vielen Dank'), 'Response saved');
     $request();
-    $view = $request(['action' => 'login', 'access_code' => $id . '1']);
+    $view = $request(['action' => 'login', 'access_code' => $login($id)]);
     expect($view['step'] === 'already-submitted', 'Another response cannot be entered');
 }
 

@@ -40,3 +40,18 @@ class RenderDataCheck implements IPUGFunction
         }
     }
 }
+class DataTestRenderDataCheck implements IPUGFunction
+{
+    public static function register(): array
+    {
+        return [
+            'pug_name' => 'sbo',
+            'function' => self::render(...),
+        ];
+    }
+
+    public static function render(bool $test): int
+    {
+        return $test ? 1 : 0;
+    }   
+}

@@ -22,17 +22,14 @@ html(lang='de')
                 p.dc-eyebrow= dcEyebrow
                 if dc.error
                     p.dc-error(role='alert')= dc.error
-                //-------SBO TEST---------------------------
-                - dc.step = 'review'
-                //----------------------------------    
                 case dc.step
                     when 'login'
                         h1= dcTitle
-                        p Prüfen Sie den gespeicherten Wirtschaftsschwerpunkt Ihres Unternehmens. Den Zugangscode finden Sie in Ihrem Anschreiben.
+                        p Geben Sie Ihren Benutzernamen (8 Zeichen) und direkt anschließend Ihr Passwort (5 Zeichen) ein.
                         form(method='post')
                             input(type='hidden', name='csrf', value=dc.csrf)
-                            label(for='dc-code') Zugangscode (Pflichtfeld)
-                            input#dc-code(type='password', name='access_code', required, maxlength='128', autocomplete='off', spellcheck='false')
+                            label(for='dc-code') Benutzername und Passwort (13 Zeichen)
+                            input#dc-code(type='password', name='access_code', required, minlength='13', maxlength='13', autocomplete='off', spellcheck='false')
                             button(type='submit', name='action', value='login') Datencheck starten
                     when 'review'
                         h1 Ihre Daten
