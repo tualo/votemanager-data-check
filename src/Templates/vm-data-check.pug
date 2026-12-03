@@ -6,8 +6,9 @@ html(lang='de')
         meta(charset='utf-8')
         meta(name='viewport', content='width=device-width, initial-scale=1')
         title= dcTitle
-        link(rel='stylesheet', href=dcStylesheet)
-        link(rel='stylesheet', href=dcSelectStylesheet)
+        each stylin in dcStylesheets
+            link(rel='stylesheet', href=stylin)
+
     body.dc
         header.dc-header
             .dc-shell.dc-header__inner
@@ -16,36 +17,30 @@ html(lang='de')
                 else if dcOrganisation
                     span= dcOrganisation
                 span= dcTitle
-                
+            b !{dc.wahlgruppe} WG
+            br 
+            b !{dc.wahlbezirk} WB
         main.dc-shell.dc-main
             section.dc-card
                 p.dc-eyebrow= dcEyebrow
                 if dc.error
                     p.dc-error(role='alert')= dc.error
+
                 case dc.step
                     when 'login'
                         h1= dcTitle
-                        p Geben Sie Ihren Benutzernamen (8 Zeichen) und direkt anschließend Ihr Passwort (5 Zeichen) ein.
+                        p Prüfen Sie den gespeicherten Wirtschaftsschwerpunkt Ihres Unternehmens. Den Zugangscode finden Sie in Ihrem Anschreiben.
                         form(method='post')
                             input(type='hidden', name='csrf', value=dc.csrf)
-                            label(for='dc-code') Benutzername und Passwort (13 Zeichen)
-                            input#dc-code(type='password', name='access_code', required, minlength='13', maxlength='13', autocomplete='off', spellcheck='false')
+                            label(for='dc-code') Zugangscode (Pflichtfeld)
+                            input#dc-code(type='password', name='access_code', required, maxlength='128', autocomplete='off', spellcheck='false')
                             button(type='submit', name='action', value='login') Datencheck starten
                     when 'review'
                         h1 Ihre Daten
                         p Für Ihr Unternehmen ist folgender Wirtschaftsschwerpunkt hinterlegt:
                         p.dc-value= dc.original
                         form(method='post')
-                            - var test = dstable('view_wg_css').g()
-                            select.wg(name="wg"  required)
-                                option(value='') Wahlgruppe
-                                each record in test
-                                    option(value=record.wg_id)=record.wg_name
-                            - var wbsel = dstable('wahlbezirk').f('kurzbezeichnung','!=','').g()
-                            select.wb(name="wb")
-                                each rec in wbsel
-                                    option(value=rec.id)=rec.name
-                                           
+                            
                             input(type='hidden', name='csrf', value=dc.csrf)
                             fieldset
                                 legend Trifft diese Angabe zu?
@@ -61,27 +56,50 @@ html(lang='de')
                             button(type='submit', name='action', value='review') Weiter
                     
                     when 'search'
-                        h1 Wirtschaftszweig auswählen
-                        p Suchen Sie nach dem Code oder der Bezeichnung eines Wirtschaftszweigs.
-                        form.dc-search(method='post')
-                            input(type='hidden', name='csrf', value=dc.csrf)
-                            label(for='dc-query') Suchbegriff
-                            .dc-search__controls
-                                input#dc-query(type='search', name='query', maxlength='100', value=dc.query)
-                                button(type='submit', name='action', value='search') Suchen
-                        if dc.more_choices
-                            p Es werden die ersten 50 Treffer angezeigt. Mit einem genaueren Suchbegriff können Sie die Auswahl eingrenzen.
-                        else if !dc.choices.length
-                            p Für diesen Suchbegriff wurden keine Wirtschaftszweige gefunden.
-                        form(method='post')
-                            input(type='hidden', name='csrf', value=dc.csrf)
-                            label(for='dc-nace') Wirtschaftszweig
-                            select#dc-nace(name='nace_code', aria-describedby='dc-nace-hint')
-                                option(value='') Keine Auswahl – Tätigkeit im Freitext beschreiben
-                                each choice in dc.choices
-                                    option(value=choice.code)= choice.code + ' – ' + choice.label
-                            p#dc-nace-hint Wenn kein Wirtschaftszweig passt, lassen Sie die Auswahl leer und klicken Sie auf „Weiter“.
-                            button(type='submit', name='action', value='choose') Weiter
+                        if dcSelectMethod == 'wgwb' 
+                            form(method='post')
+                                input(type='hidden', name='csrf', value=dc.csrf)      
+                                h3 Bitte wählen Sie Wahlgruppe und ggf. den entsprechenden Wahlbezirke
+                                - var test = dstable('wahlgruppe').g()
+
+                                select.wg(name="wg"  required)
+                                    each record in test
+                                        - var sel='false'
+                                        if dc.wahlgruppe==record.id
+                                            - var sel = 'true'
+                                        option(value=record.id selected=sel)=record.name
+
+
+                                - var wbsel = dstable('wahlbezirk').f('kurzbezeichnung','!=','').g()
+                                select.wb(name="wb")
+                                    each rec in wbsel
+                                        - var sel='false'
+                                        if dc.wahlbezirk==rec.id
+                                            - var sel = 'true'
+                                        option(value=rec.id  selected=sel)=rec.name
+                                button(type='submit', name='action', value='choose') Weiter
+                        else if dcSelectMethod == 'NACE'
+                            form.dc-search(method='post')
+                                input(type='hidden', name='csrf', value=dc.csrf)                             
+                                h1 Wirtschaftszweig auswählen                  
+                                p Suchen Sie nach dem Code oder der Bezeichnung eines Wirtschaftszweigs.
+                                    label(for='dc-query') Suchbegriff
+                                    .dc-search__controls
+                                        input#dc-query(type='search', name='query', maxlength='100', value=dc.query)
+                                        button(type='submit', name='action', value='search') Suchen
+                                if dc.more_choices
+                                    p Es werden die ersten 50 Treffer angezeigt. Mit einem genaueren Suchbegriff können Sie die Auswahl eingrenzen.
+                                else if !dc.choices.length
+                                    p Für diesen Suchbegriff wurden keine Wirtschaftszweige gefunden.
+                                form(method='post')
+                                    input(type='hidden', name='csrf', value=dc.csrf)
+                                    label(for='dc-nace') Wirtschaftszweig
+                                    select#dc-nace(name='nace_code', aria-describedby='dc-nace-hint')
+                                        option(value='') Keine Auswahl – Tätigkeit im Freitext beschreiben
+                                        each choice in dc.choices
+                                            option(value=choice.code)= choice.code + ' – ' + choice.label
+                                    p#dc-nace-hint Wenn kein Wirtschaftszweig passt, lassen Sie die Auswahl leer und klicken Sie auf „Weiter“.
+                                    button(type='submit', name='action', value='choose') Weiter
                     when 'description'
                         h1 Tätigkeit beschreiben
                         form(method='post')
