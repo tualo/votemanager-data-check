@@ -26,12 +26,6 @@ create table if not exists vm_company_data (
     constraint ck_vm_company_test check (is_test in (0, 1))
 ) ;
 
-
-
-
-
-
-
 create table if not exists vm_access_codes (
     pwgen_user	varchar(20),
     pwgen_id	varchar(20),
