@@ -21,8 +21,8 @@ class Select extends \Tualo\Office\Basic\RouteWrapper
             try {
                 $session = App::get('session');
                 $db = $session->getDB();
-                $css=[];
-                $table = (new DSTable($db, 'view_wg_css'))->filter(
+                $css = [];
+                $table = (new DSTable($db, 'view_vm_wg_css'))->filter(
                     'x',
                     '>',
                     1
@@ -35,7 +35,6 @@ class Select extends \Tualo\Office\Basic\RouteWrapper
             } catch (\Exception $e) {
                 App::result('msg', $e->getMessage());
             }
-
         }, ['get'], true, [], self::scope());
     }
 }
