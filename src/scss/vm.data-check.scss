@@ -1,23 +1,23 @@
-$dc-primary: #012642 !default;
-$dc-accent: #ec6602 !default;
-$dc-gradient-mid: #2b2e83 !default;
-$dc-surface: #f4f6f8 !default;
-$dc-border: #718799 !default;
+$dc-primary: #003366 !default;
+$dc-surface: #e6ecf4 !default;
+$dc-border: #ccd7e6 !default;
 
 .dc {
     margin: 0;
-    background: $dc-surface;
+    background: white;
     color: $dc-primary;
-    font: 1rem/1.55 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    font: 1.125rem/1.5 'Source Sans Pro', 'Segoe UI', Arial, sans-serif;
 
     *, *::before, *::after { box-sizing: border-box; }
 
     a { color: inherit; text-underline-offset: .15em; }
+    a:hover { text-decoration-thickness: 2px; }
     :focus-visible { outline: 3px solid $dc-primary; outline-offset: 3px; }
 
-    h1, h2 { margin: 0 0 .75rem; line-height: 1.15; }
-    h1 { font-size: clamp(1.9rem, 5vw, 2.8rem); }
-    h2 { font-size: 1.35rem; }
+    h1, h2, h3 { margin: 0 0 .75rem; line-height: 1.2; font-weight: 700; }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); }
+    h2 { font-size: 1.5rem; }
+    h3 { font-size: 1.25rem; }
     p { margin: 0 0 1rem; }
 
     form { max-width: 46rem; }
@@ -32,8 +32,8 @@ $dc-border: #718799 !default;
         min-height: 2.75rem;
         margin: .25rem 0 1rem;
         padding: .5rem .85rem;
-        border: 1px solid $dc-border;
-        border-radius: .75rem;
+        border: 1px solid #71849b;
+        border-radius: .25rem;
         background: white;
         color: inherit;
         font: inherit;
@@ -53,15 +53,15 @@ $dc-border: #718799 !default;
         font-weight: 600;
         cursor: pointer;
 
-        &:hover { background: white; color: $dc-primary; }
+        &:hover { background: $dc-surface; color: $dc-primary; }
     }
 }
 
 .dc-shell { width: min(72rem, calc(100% - 2rem)); margin-inline: auto; }
 .dc-header {
-    background: linear-gradient(110deg, $dc-primary 35%, $dc-gradient-mid);
-    border-bottom: 4px solid $dc-accent;
-    color: white;
+    background: white;
+    border-bottom: 1px solid $dc-border;
+    color: $dc-primary;
 }
 .dc-header__inner, .dc-footer__links {
     display: flex;
@@ -71,19 +71,19 @@ $dc-border: #718799 !default;
     min-height: 4.5rem;
     padding-block: .75rem;
 }
-.dc-header__inner { justify-content: space-between; font-weight: 600; }
+.dc-header__inner { justify-content: space-between; min-height: 6rem; font-weight: 600; }
 .dc-logo { display: block; max-width: min(14rem, 100%); max-height: 3.75rem; }
 .dc-main { padding-block: clamp(1.25rem, 5vw, 3rem); }
 .dc-card {
     padding: clamp(1rem, 4vw, 2.75rem);
-    border-radius: 1.25rem;
+    border: 1px solid $dc-border;
+    border-radius: .75rem;
     background: white;
-    box-shadow: 0 .3rem 1.75rem rgba($dc-primary, .09);
 }
-.dc-eyebrow { font-size: .85rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.dc-eyebrow { font-size: .95rem; font-weight: 600; }
 .dc-value, .dc-error {
     padding: .8rem 1rem;
-    border-inline-start: .25rem solid $dc-accent;
+    border-inline-start: .25rem solid $dc-primary;
     background: $dc-surface;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
@@ -96,20 +96,21 @@ $dc-border: #718799 !default;
     padding: .7rem;
     margin-bottom: .65rem;
     border: 1px solid $dc-border;
-    border-radius: .75rem;
+    border-radius: .25rem;
     cursor: pointer;
+
+    &:hover { background: $dc-surface; }
 }
-.dc-option input { flex: none; }
+.dc-option input { flex: none; accent-color: $dc-primary; }
 .dc-search { margin-bottom: 1.25rem; }
 .dc-search__controls { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .dc .dc-search__controls input { flex: 1 1 12rem; margin: 0; }
 .dc-columns { display: grid; gap: 1.75rem; }
 .dc .dc-help { margin: 1rem 0 0; }
 .dc-footer {
-    background: $dc-primary;
-    color: white;
-
-    :focus-visible { outline-color: white; }
+    background: $dc-surface;
+    border-top: 1px solid $dc-border;
+    color: $dc-primary;
 }
 
 @media (min-width: 50rem) {

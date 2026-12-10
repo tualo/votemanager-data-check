@@ -37,7 +37,10 @@ Im Template `vm-data-check-config` werden Seitentitel und Überzeile
 und `label`) und der Hinweis beim Absenden (`dcContactNotice`) gepflegt.
 Rechtliche Links und Hinweise (insbesondere Impressum und Datenschutz) vor
 der Freigabe mit den zuständigen Stellen abstimmen und eintragen. Das Farbschema
-steht in `vm.data-check.scss`. Das Formular verwendet jeweils den aktuellen
+steht in `vm.data-check.scss` und orientiert sich an der IHK Potsdam. Die
+Schriftfamilie Source Sans Pro wird nur verwendet, wenn sie lokal verfügbar
+oder separat eingebunden ist; andernfalls greifen Systemschriften.
+Das Formular verwendet jeweils den aktuellen
 Seitenpfad; bei einer eigenen Rewrite-Regel muss `dcStylesheet` zur Sass-Route passen.
 
 ### Daten befüllen

@@ -2,6 +2,8 @@
 
 namespace Tualo\Office\VoteManagerDataCheck;
 
+use Tualo\Office\Basic\TualoApplication as App;
+
 class Workflow
 {
     private const CONTACT_FIELDS = [
@@ -12,9 +14,7 @@ class Workflow
         'email' => 254,
     ];
 
-    public function __construct(private \mysqli $db)
-    {
-    }
+    public function __construct(private \mysqli $db) {}
 
     public function handle(?array $post, array &$state, callable $checkAccess, bool $testMode): array
     {
@@ -30,28 +30,40 @@ class Workflow
             $action = null;
         }
 
-        if (!isset($state['access_hash']) && $action === 'login') {
+        if (App::configuration('votemanager-data-check', 'use_access_code', '1') == '0') {
             $login = self::text($post, 'access_code');
-            $credentials = strlen($login) === 13 ? $checkAccess($this->db, $login, $testMode) : null;
-            if (
-                !is_array($credentials)
-                || !is_string($credentials['company_id'] ?? null)
-                || $credentials['company_id'] === ''
-                || !is_string($credentials['pwgen_user'] ?? null)
-                || strlen($credentials['pwgen_user']) !== 8
-                || !is_string($credentials['pwgen_hash'] ?? null)
-                || $credentials['pwgen_hash'] === ''
-            ) {
-                $view['error'] = 'Benutzername oder Passwort ist ungültig oder der Zugang ist nicht freigeschaltet.';
-                return $view;
-            }
-            $state['company_id'] = $credentials['company_id'];
-            $state['access_user'] = $credentials['pwgen_user'];
-            $state['access_hash'] = hash('sha256', $credentials['pwgen_hash']);
+            $state['company_id'] = $login;
+            $state['access_user'] = $login;
+            $state['access_hash'] = hash('sha256', $login);
             $state['step'] = 'review';
             $state['csrf'] = $view['csrf'] = bin2hex(random_bytes(32));
             $action = null;
+        } else {
+
+            if (!isset($state['access_hash']) && $action === 'login') {
+                $login = self::text($post, 'access_code');
+                $credentials = strlen($login) === 13 ? $checkAccess($this->db, $login, $testMode) : null;
+                if (
+                    !is_array($credentials)
+                    || !is_string($credentials['company_id'] ?? null)
+                    || $credentials['company_id'] === ''
+                    || !is_string($credentials['pwgen_user'] ?? null)
+                    || strlen($credentials['pwgen_user']) !== 8
+                    || !is_string($credentials['pwgen_hash'] ?? null)
+                    || $credentials['pwgen_hash'] === ''
+                ) {
+                    $view['error'] = 'Benutzername oder Passwort ist ungültig oder der Zugang ist nicht freigeschaltet.';
+                    return $view;
+                }
+                $state['company_id'] = $credentials['company_id'];
+                $state['access_user'] = $credentials['pwgen_user'];
+                $state['access_hash'] = hash('sha256', $credentials['pwgen_hash']);
+                $state['step'] = 'review';
+                $state['csrf'] = $view['csrf'] = bin2hex(random_bytes(32));
+                $action = null;
+            }
         }
+
         if (!isset($state['access_hash'], $state['access_user'], $state['company_id'])) {
             if ($action !== null) {
                 $view['error'] = 'Bitte melden Sie sich mit Benutzername und Passwort an.';
@@ -86,7 +98,7 @@ class Workflow
         $state['original_code'] = $company['code'];
         $view['original'] = $company['label'] . ' (' . $company['code'] . ')';
         $view['wahlbezirk'] = $company['wahlbezirk'];
-        $view['wahlgruppe'] = $company['wahlgruppe'];   
+        $view['wahlgruppe'] = $company['wahlgruppe'];
 
         $allowedActions = match ($state['step']) {
             'review' => ['review'],
@@ -213,11 +225,20 @@ class Workflow
                    and unhex(sha2(a.pwgen_hash, 256)) = unhex(?)
                    and c.id = ? and c.nace_code = ? and (? = 0 or c.is_test = 1)',
                 [
-                    $state['decision'], $state['requested_code'] ?? null, $state['description'] ?? null,
-                    $contact['first_name'], $contact['last_name'], $contact['company_role'],
-                    $contact['phone'] !== '' ? $contact['phone'] : null, $contact['email'],
-                    $state['company_id'], $state['access_user'], $state['access_hash'],
-                    $state['company_id'], $state['original_code'], (int) $testMode,
+                    $state['decision'],
+                    $state['requested_code'] ?? null,
+                    $state['description'] ?? null,
+                    $contact['first_name'],
+                    $contact['last_name'],
+                    $contact['company_role'],
+                    $contact['phone'] !== '' ? $contact['phone'] : null,
+                    $contact['email'],
+                    $state['company_id'],
+                    $state['access_user'],
+                    $state['access_hash'],
+                    $state['company_id'],
+                    $state['original_code'],
+                    (int) $testMode,
                 ]
             );
             if ($ok !== true) {
