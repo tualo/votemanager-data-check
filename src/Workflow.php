@@ -31,13 +31,15 @@ class Workflow
         }
 
         if (App::configuration('votemanager-data-check', 'use_access_code', '1') == '0') {
-            $login = self::text($post, 'access_code');
-            $state['company_id'] = $login;
-            $state['access_user'] = $login;
-            $state['access_hash'] = hash('sha256', $login);
-            $state['step'] = 'review';
-            $state['csrf'] = $view['csrf'] = bin2hex(random_bytes(32));
-            $action = null;
+            if (!isset($state['access_hash']) && $action === 'login') {
+                $login = self::text($post, 'access_code');
+                $state['company_id'] = $login;
+                $state['access_user'] = $login;
+                $state['access_hash'] = hash('sha256', $login);
+                $state['step'] = 'review';
+                $state['csrf'] = $view['csrf'] = bin2hex(random_bytes(32));
+                $action = null;
+            }
         } else {
 
             if (!isset($state['access_hash']) && $action === 'login') {
