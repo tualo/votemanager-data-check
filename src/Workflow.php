@@ -26,7 +26,7 @@ class Workflow
         $action = $post['action'] ?? null;
 
         if ($post !== null && !hash_equals($state['csrf'], self::text($post, 'csrf'))) {
-            $view['error'] = 'Das Formular ist nicht mehr gültig. Bitte versuchen Sie es erneut.';
+            $view['error'] = 'vm/datacheck/page/error-invalid-form';
             $action = null;
         }
 
@@ -54,7 +54,7 @@ class Workflow
                     || !is_string($credentials['pwgen_hash'] ?? null)
                     || $credentials['pwgen_hash'] === ''
                 ) {
-                    $view['error'] = 'Benutzername oder Passwort ist ungültig oder der Zugang ist nicht freigeschaltet.';
+                    $view['error'] = 'vm/datacheck/login/error-invalid-credentials';
                     return $view;
                 }
                 $state['company_id'] = $credentials['company_id'];
@@ -68,7 +68,7 @@ class Workflow
 
         if (!isset($state['access_hash'], $state['access_user'], $state['company_id'])) {
             if ($action !== null) {
-                $view['error'] = 'Bitte melden Sie sich mit Benutzername und Passwort an.';
+                $view['error'] = 'vm/datacheck/login/error-login-required';
             }
             return $view;
         }
@@ -88,7 +88,7 @@ class Workflow
             isset($state['original_code']) && $state['original_code'] !== $company['code']
         )) {
             $state = ['test_mode' => $testMode, 'csrf' => bin2hex(random_bytes(32))];
-            $view['error'] = 'Die Daten sind nicht mehr verfügbar oder wurden aktualisiert. Bitte starten Sie erneut.';
+            $view['error'] = 'vm/datacheck/login/error-stale-data';
             $view['csrf'] = $state['csrf'];
             return $view;
         }
@@ -109,7 +109,7 @@ class Workflow
             'summary' => ['submit'],
         };
         if ($action !== null && !in_array($action, $allowedActions, true)) {
-            $view['error'] = 'Das Formular entspricht nicht dem aktuellen Schritt.';
+            $view['error'] = 'vm/datacheck/page/error-wrong-step';
             $action = null;
         }
 
@@ -121,7 +121,7 @@ class Workflow
                         $state['decision'] = $decision;
                         $state['step'] = $decision === 'change' ? 'search' : 'summary';
                     } else {
-                        $view['error'] = 'Bitte wählen Sie eine Antwort aus.';
+                        $view['error'] = 'vm/datacheck/review/error-invalid-decision';
                     }
                 }
                 break;
@@ -132,7 +132,7 @@ class Workflow
                     if (mb_strlen($query) <= 100) {
                         $state['query'] = $query;
                     } else {
-                        $view['error'] = 'Bitte geben Sie höchstens 100 Zeichen für die Suche ein.';
+                        $view['error'] = 'vm/datacheck/search/error-query-too-long';
                     }
                 } elseif ($action === 'choose') {
                     $code = self::text($post, 'nace_code');
@@ -146,7 +146,7 @@ class Workflow
                         $state['requested_label'] = $choice['label'];
                         $state['step'] = 'summary';
                     } else {
-                        $view['error'] = 'Bitte wählen Sie einen gültigen Wirtschaftszweig aus.';
+                        $view['error'] = 'vm/datacheck/search/error-invalid-activity';
                     }
                 }
                 break;
@@ -156,7 +156,7 @@ class Workflow
                 if ($action === 'describe') {
                     $description = self::text($post, 'description');
                     if ($description === '' || mb_strlen($description) > 2000) {
-                        $view['error'] = 'Bitte beschreiben Sie Ihre Tätigkeit in höchstens 2.000 Zeichen.';
+                        $view['error'] = 'vm/datacheck/description/error-invalid-description';
                         $view['description'] = mb_substr($description, 0, 2000);
                     } else {
                         $state['description'] = $description;
@@ -171,20 +171,20 @@ class Workflow
                     foreach (self::CONTACT_FIELDS as $field => $limit) {
                         $value = self::text($post, $field);
                         if (($value === '' && $field !== 'phone') || mb_strlen($value) > $limit) {
-                            $view['error'] = 'Bitte prüfen Sie die Pflichtfelder und die zulässigen Feldlängen.';
+                            $view['error'] = 'vm/datacheck/summary/error-invalid-contact';
                         }
                         $contact[$field] = mb_substr($value, 0, $limit);
                     }
                     $view['contact'] = $contact;
                     if ($view['error'] === '' && !filter_var($contact['email'], FILTER_VALIDATE_EMAIL)) {
-                        $view['error'] = 'Bitte geben Sie eine gültige E-Mail-Adresse ein.';
+                        $view['error'] = 'vm/datacheck/summary/error-invalid-email';
                     }
                     if ($view['error'] === '') {
                         $step = $this->submit($state, $contact, $testMode);
                         $state = [];
                         return [
                             'step' => $step,
-                            'error' => $step === 'unavailable' ? 'Die Daten wurden geändert. Bitte starten Sie den Datencheck erneut.' : '',
+                            'error' => $step === 'unavailable' ? 'vm/datacheck/unavailable/error-data-changed' : '',
                         ];
                     }
                 }

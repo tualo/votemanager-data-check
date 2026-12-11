@@ -1,29 +1,46 @@
-h1 Zusammenfassung
+h1= text('vm/datacheck/summary/title')
 .dc-columns
     section(aria-labelledby='dc-summary-data')
-        h2#dc-summary-data Ihre Rückmeldung
+        h2#dc-summary-data= text('vm/datacheck/summary/feedback')
         if dc.decision == 'confirm'
-            p Sie bestätigen den hinterlegten Wirtschaftsschwerpunkt.
-            p.dc-value= dc.original
+
+
+            if dcSelectMethod == 'wgwb'
+                p.dc-value-text= text('vm/datacheck/summary/stored-activity')
+                p.dc-value= dc.original
+                - var wahlgruppe = dstable('wahlgruppe').g()
+                each record in wahlgruppe
+                    if dc.wahlgruppe==record.id
+                        p.dc-value-text= text('vm/datacheck/summary/election-group')
+                        p.dc-value= record.name
+                - var wahlbezirk = dstable('wahlbezirk').f('kurzbezeichnung','!=','').g()
+                each record in wahlbezirk
+                    if dc.wahlbezirk==record.id
+                        p.dc-value-text= text('vm/datacheck/summary/election-district')
+                        p.dc-value= record.name
+            else
+                p.dc-value-text= text('vm/datacheck/summary/stored-activity')
+                p.dc-value= dc.original
+
         else if dc.decision == 'change'
-            p Sie melden folgenden Wirtschaftsschwerpunkt:
+            p= text('vm/datacheck/summary/change')
             p.dc-value= dc.proposal
         else
-            p Sie melden, dass das Unternehmen nicht mehr besteht.
+            p= text('vm/datacheck/summary/closed')
     section(aria-labelledby='dc-summary-contact')
-        h2#dc-summary-contact Ihre Kontaktdaten
+        h2#dc-summary-contact= text('vm/datacheck/summary/contact')
         form(method='post')
             input(type='hidden', name='csrf', value=dc.csrf)
-            label(for='dc-first-name') Vorname (Pflichtfeld)
+            label(for='dc-first-name')= text('vm/datacheck/summary/first-name')
             input#dc-first-name(name='first_name', autocomplete='given-name', required, maxlength='100', value=dc.contact.first_name)
-            label(for='dc-last-name') Nachname (Pflichtfeld)
+            label(for='dc-last-name')= text('vm/datacheck/summary/last-name')
             input#dc-last-name(name='last_name', autocomplete='family-name', required, maxlength='100', value=dc.contact.last_name)
-            label(for='dc-role') Funktion im Unternehmen (Pflichtfeld)
+            label(for='dc-role')= text('vm/datacheck/summary/company-role')
             input#dc-role(name='company_role', autocomplete='organization-title', required, maxlength='150', value=dc.contact.company_role)
-            label(for='dc-phone') Telefon für Rückfragen
+            label(for='dc-phone')= text('vm/datacheck/summary/phone')
             input#dc-phone(type='tel', name='phone', autocomplete='tel', maxlength='50', value=dc.contact.phone)
-            label(for='dc-email') E-Mail (Pflichtfeld)
+            label(for='dc-email')= text('vm/datacheck/summary/email')
             input#dc-email(type='email', name='email', autocomplete='email', required, maxlength='254', value=dc.contact.email)
             if dcContactNotice
                 p= dcContactNotice
-            button(type='submit', name='action', value='submit') Angaben bestätigen und abschicken
+            button(type='submit', name='action', value='submit')= text('vm/datacheck/summary/submit')

@@ -17,28 +17,52 @@ composer require tualo/votemanager-data-check
 ./tm votemanager-data-check --client=<MANDANT>
 ```
 
-Das Setup legt die vier Fachtabellen an, importiert die Pug-Templates in
-`ds_pug_templates` und `vm.data-check.scss` in `scss` und registriert die CMS-Seite
+Das Setup legt die vier Fachtabellen an, installiert `pug-texts` und importiert
+die Standardtexte. Es importiert die Pug-Templates in
+`ds_pug_templates` und die Stylesheets aus `src/scss` in `scss` und registriert die CMS-Seite
 `/datencheck` mit dem Template `vm-data-check`. Es installiert keine Beispiel-,
 Rechts- oder Stammdaten. Ein bereits anders belegter Standardpfad wird nicht
 überschrieben. Domain und Veröffentlichungszeitraum werden wie bei anderen
 CMS-Seiten im Mandanten gepflegt.
 
 Ein erneutes Setup ergänzt fehlende Einträge. `--force` setzt die **Templates
-und das Stylesheet** auf Paketstand zurück, einschließlich der Pug-Konfiguration.
+und Stylesheets** auf Paketstand zurück, einschließlich der Pug-Konfiguration.
 Es überschreibt weder Stammdaten noch Antworten oder die bestehende CMS-Seite.
 Eigene Anpassungen vorher sichern.
 
+### Texte pflegen
+
+Überschriften, Formulartexte und Fehlermeldungen lassen sich im Mandanten
+unter `#pugtexts` bearbeiten. Die Schlüssel folgen dem Muster
+`vm/datacheck/<step>/<textname>`, z. B. `vm/datacheck/login/submit`.
+Schrittübergreifende Texte liegen unter `vm/datacheck/page/`.
+
+Die [SQL-Datei](src/sql/install/pug_texts.sql) kann bei vorhandener Tabelle
+`pug_texts` auch separat importiert werden:
+
+```bash
+mariadb --host=127.0.0.1 --default-character-set=utf8mb4 --database=MANDANT < src/sql/install/pug_texts.sql
+```
+
+Weder der erneute Import noch `--force` überschreibt individuell bearbeitete
+Texte. Bei bestehenden Installationen ergänzt das Setup zunächst die Texte;
+damit sie auch in den Formularen angezeigt werden, müssen die Pug-Templates
+aktualisiert werden. Bei angepassten Templates die Änderungen gezielt übernehmen,
+statt die Anpassungen mit `--force` zu überschreiben.
+
 ### Branding und Hinweise
 
-Im Template `vm-data-check-config` werden Seitentitel und Überzeile
-(`dcTitle`, `dcEyebrow`), Organisation und Logo (`dcOrganisation`, `dcLogoUrl`,
-`dcLogoAlt`), FAQ (`dcFaqUrl`), Footerlinks (`dcFooterLinks`, Einträge mit `href`
-und `label`) und der Hinweis beim Absenden (`dcContactNotice`) gepflegt.
+Im Template `vm-data-check-config` kommen Seitentitel und Überzeile
+(`dcTitle`, `dcEyebrow`) standardmäßig aus `pug-texts`. Organisation und Logo
+(`dcOrganisation`, `dcLogoUrl`, `dcLogoAlt`), FAQ (`dcFaqUrl`), Footerlinks
+(`dcFooterLinks`, Einträge mit `href` und `label`) und der Hinweis beim
+Absenden (`dcContactNotice`) werden im Template gepflegt.
 Rechtliche Links und Hinweise (insbesondere Impressum und Datenschutz) vor
 der Freigabe mit den zuständigen Stellen abstimmen und eintragen. Das Farbschema
 steht in `vm.data-check.scss`. Das Formular verwendet jeweils den aktuellen
-Seitenpfad; bei einer eigenen Rewrite-Regel muss `dcStylesheet` zur Sass-Route passen.
+Seitenpfad; bei einer eigenen Rewrite-Regel müssen die Einträge in `dcStylesheets`
+zur Sass-Route passen. Optional gibt es ein
+[IHK24-Theme mit Pug-Beispielen für Header und Footer](dev-docs/ihk24-theme.md).
 
 ### Daten befüllen
 

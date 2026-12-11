@@ -5,6 +5,7 @@ namespace Tualo\Office\VoteManagerDataCheck\Pug;
 use RuntimeException;
 use Tualo\Office\Basic\TualoApplication as App;
 use Tualo\Office\PUG\IPUGFunction;
+use Tualo\Office\PugTexts\Pug\Text;
 use Tualo\Office\VoteManagerDataCheck\Workflow;
 
 class RenderDataCheck implements IPUGFunction
@@ -33,11 +34,15 @@ class RenderDataCheck implements IPUGFunction
         $post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? $_POST : null;
 
         try {
-            return (new Workflow($db->mysqli))->handle($post, $_SESSION[$key], $checkAccess, $testMode);
+            $view = (new Workflow($db->mysqli))->handle($post, $_SESSION[$key], $checkAccess, $testMode);
         } catch (\mysqli_sql_exception $e) {
             App::logger('VoteManagerDataCheck')->error('Data check database operation failed', ['code' => $e->getCode()]);
-            return ['step' => 'unavailable', 'error' => 'Der Datencheck ist vorübergehend nicht verfügbar.'];
+            $view = ['step' => 'unavailable', 'error' => 'vm/datacheck/unavailable/error-temporary'];
         }
+        if ($view['error'] !== '') {
+            $view['error'] = Text::get($view['error']);
+        }
+        return $view;
     }
 }
 class DataTestRenderDataCheck implements IPUGFunction

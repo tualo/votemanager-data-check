@@ -7,6 +7,7 @@
     "ext-mbstring": "*",
     "ext-mysqli": "*",
     "tualo/cms": "^1.2",
+    "tualo/pug-texts": "^1.0",
     "tualo/sass": "^1.0.20"
   },
   "autoload": {

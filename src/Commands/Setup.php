@@ -10,6 +10,7 @@ use Tualo\Office\Basic\MYSQL\Database;
 use Tualo\Office\Basic\PostCheck;
 use Tualo\Office\Basic\Session;
 use Tualo\Office\Basic\TualoApplication as App;
+use Tualo\Office\PugTexts\Commands\Install as InstallPugTexts;
 use Tualo\Office\Sass\Import as SassImport;
 
 class Setup implements ICommandline
@@ -22,7 +23,7 @@ class Setup implements ICommandline
     public static function setup(Cli $cli)
     {
         $cli->command(self::getCommandName())
-            ->description('installs the data check tables, Pug templates, SCSS and CMS page')
+            ->description('installs the data check tables, Pug templates, texts, SCSS and CMS page')
             ->opt('client', 'client to install into', true, 'string')
             ->opt('force', 'overwrite existing package templates and SCSS', false, 'boolean');
     }
@@ -76,6 +77,8 @@ class Setup implements ICommandline
         if (!$files || !is_readable($src . '/scss/vm.data-check.scss')) {
         //    throw new RuntimeException('Data check templates or SCSS are missing');
         }
+        InstallPugTexts::install($db);
+        self::installSql($db, $src . '/sql/install/pug_texts.sql');
         self::installSql($db, $src . '/sql/install/ddl.sql');
         foreach ($files as $file) {
             $id = basename($file, '.pug');

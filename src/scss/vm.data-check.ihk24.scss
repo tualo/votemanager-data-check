@@ -1,0 +1,92 @@
+@use 'vm.data-check' as data-check with (
+    $dc-primary: #003366,
+    $dc-accent: #003366,
+    $dc-gradient-mid: #003366,
+    $dc-surface: #e3ebf5,
+    $dc-border: #718799
+);
+
+$ihk-blue: data-check.$dc-primary;
+$ihk-light-blue: data-check.$dc-surface;
+
+.dc {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background: white;
+    font-family: 'Source Sans Pro', 'Segoe UI', Arial, sans-serif;
+
+    .dc-shell { width: min(75rem, calc(100% - 2 * clamp(1rem, 3.5vw, 2rem))); }
+
+    .dc-skip-link {
+        position: absolute;
+        z-index: 1;
+        inset-block-start: .5rem;
+        inset-inline-start: 1rem;
+        padding: .5rem 1rem;
+        background: white;
+
+        &:not(:focus) { clip-path: inset(50%); }
+    }
+
+    .dc-header {
+        background: white;
+        border-bottom: 1px solid #c9d6e5;
+        color: $ihk-blue;
+    }
+
+    .dc-header__inner { min-height: 6rem; padding-block: 1rem; }
+    .dc-logo { width: auto; height: auto; max-height: 3.75rem; }
+    .dc-header, .dc-footer { overflow-wrap: anywhere; }
+    .dc-header__brand { max-width: 100%; font-size: 1.25rem; }
+    .dc-header__links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem 1.25rem;
+    }
+
+    .dc-main {
+        flex: 1 0 auto;
+        padding-block: clamp(2rem, 6vw, 4.5rem);
+    }
+
+    .dc-card {
+        padding: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .dc-eyebrow { letter-spacing: .04em; }
+
+    input:not([type='radio']):not([type='hidden']), select, textarea, .dc-option {
+        border-radius: .25rem;
+    }
+
+    input[type='radio'] { accent-color: $ihk-blue; }
+    .dc-option:hover, button:hover { background: $ihk-light-blue; }
+
+    .dc-footer {
+        background: $ihk-light-blue;
+        color: $ihk-blue;
+
+        :focus-visible { outline-color: $ihk-blue; }
+    }
+
+    .dc-footer__inner {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem 3rem;
+        padding-block: 2rem;
+    }
+
+    .dc-footer__address {
+        font-style: normal;
+        p { margin: 0; }
+    }
+
+    .dc-footer__inner .dc-footer__links {
+        min-height: 0;
+        padding-block: 0;
+        align-content: flex-start;
+    }
+}

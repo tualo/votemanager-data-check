@@ -17,49 +17,64 @@ html(lang='de')
                 else if dcOrganisation
                     span= dcOrganisation
                 span= dcTitle
-            b !{dc.wahlgruppe} WG
-            br 
-            b !{dc.wahlbezirk} WB
         main.dc-shell.dc-main
             section.dc-card
                 p.dc-eyebrow= dcEyebrow
                 if dc.error
                     p.dc-error(role='alert')= dc.error
-
                 case dc.step
                     when 'login'
                         h1= dcTitle
-                        p Prüfen Sie den gespeicherten Wirtschaftsschwerpunkt Ihres Unternehmens. Den Zugangscode finden Sie in Ihrem Anschreiben.
+                        p= text('vm/datacheck/login/intro')
                         form(method='post')
                             input(type='hidden', name='csrf', value=dc.csrf)
-                            label(for='dc-code') Zugangscode (Pflichtfeld)
+                            label(for='dc-code')= text('vm/datacheck/login/access-code')
                             input#dc-code(type='password', name='access_code', required, maxlength='128', autocomplete='off', spellcheck='false')
-                            button(type='submit', name='action', value='login') Datencheck starten
+                            button(type='submit', name='action', value='login')= text('vm/datacheck/login/submit')
                     when 'review'
-                        h1 Ihre Daten
-                        p Für Ihr Unternehmen ist folgender Wirtschaftsschwerpunkt hinterlegt:
-                        p.dc-value= dc.original
+                        h1= text('vm/datacheck/review/title')
+
+                        if dcSelectMethod == 'wgwb'
+                            p.dc-value-text= text('vm/datacheck/review/stored-activity')
+                            p.dc-value= dc.original
+                            - var wahlgruppe = dstable('wahlgruppe').g()
+                            each record in wahlgruppe
+                                if dc.wahlgruppe==record.id
+                                    p.dc-value-text= text('vm/datacheck/review/election-group')
+                                    p.dc-value= record.name
+
+
+                            - var wahlbezirk = dstable('wahlbezirk').f('kurzbezeichnung','!=','').g()
+                            each record in wahlbezirk
+                                if dc.wahlbezirk==record.id
+                                    p.dc-value-text= text('vm/datacheck/review/election-district')
+                                    p.dc-value= record.name
+                        else
+                            p.dc-value-text= text('vm/datacheck/review/stored-activity')
+                            p.dc-value= dc.original
+
                         form(method='post')
                             
                             input(type='hidden', name='csrf', value=dc.csrf)
                             fieldset
-                                legend Trifft diese Angabe zu?
+                                legend= text('vm/datacheck/review/decision')
                                 label.dc-option
                                     input(type='radio', name='decision', value='confirm', required)
-                                    span Ja, der Wirtschaftsschwerpunkt stimmt.
+                                    span= text('vm/datacheck/review/confirm')
                                 label.dc-option
                                     input(type='radio', name='decision', value='change')
-                                    span Nein, ich möchte einen anderen Schwerpunkt angeben.
-                                label.dc-option
-                                    input(type='radio', name='decision', value='closed')
-                                    span Das Unternehmen besteht nicht mehr.
-                            button(type='submit', name='action', value='review') Weiter
+                                    span= text('vm/datacheck/review/change')
+                                if dcShowClosedOption
+                                    label.dc-option
+                                        input(type='radio', name='decision', value='closed')
+                                        span= text('vm/datacheck/review/closed')
+                            button(type='submit', name='action', value='review')= text('vm/datacheck/review/continue')
                     
                     when 'search'
                         if dcSelectMethod == 'wgwb' 
                             form(method='post')
                                 input(type='hidden', name='csrf', value=dc.csrf)      
-                                h3 Bitte wählen Sie Wahlgruppe und ggf. den entsprechenden Wahlbezirke
+                                h3= text('vm/datacheck/search/election-group-district')
                                 - var test = dstable('wahlgruppe').g()
 
                                 select.wg(name="wg"  required)
@@ -77,51 +92,51 @@ html(lang='de')
                                         if dc.wahlbezirk==rec.id
                                             - var sel = 'true'
                                         option(value=rec.id  selected=sel)=rec.name
-                                button(type='submit', name='action', value='choose') Weiter
+                                button(type='submit', name='action', value='choose')= text('vm/datacheck/search/continue')
                         else if dcSelectMethod == 'NACE'
                             form.dc-search(method='post')
                                 input(type='hidden', name='csrf', value=dc.csrf)                             
-                                h1 Wirtschaftszweig auswählen                  
-                                p Suchen Sie nach dem Code oder der Bezeichnung eines Wirtschaftszweigs.
-                                    label(for='dc-query') Suchbegriff
+                                h1= text('vm/datacheck/search/title')
+                                p #{text('vm/datacheck/search/intro')}
+                                    label(for='dc-query')= text('vm/datacheck/search/query')
                                     .dc-search__controls
                                         input#dc-query(type='search', name='query', maxlength='100', value=dc.query)
-                                        button(type='submit', name='action', value='search') Suchen
+                                        button(type='submit', name='action', value='search')= text('vm/datacheck/search/submit')
                                 if dc.more_choices
-                                    p Es werden die ersten 50 Treffer angezeigt. Mit einem genaueren Suchbegriff können Sie die Auswahl eingrenzen.
+                                    p= text('vm/datacheck/search/more-results')
                                 else if !dc.choices.length
-                                    p Für diesen Suchbegriff wurden keine Wirtschaftszweige gefunden.
+                                    p= text('vm/datacheck/search/no-results')
                                 form(method='post')
                                     input(type='hidden', name='csrf', value=dc.csrf)
-                                    label(for='dc-nace') Wirtschaftszweig
+                                    label(for='dc-nace')= text('vm/datacheck/search/activity')
                                     select#dc-nace(name='nace_code', aria-describedby='dc-nace-hint')
-                                        option(value='') Keine Auswahl – Tätigkeit im Freitext beschreiben
+                                        option(value='')= text('vm/datacheck/search/no-selection')
                                         each choice in dc.choices
                                             option(value=choice.code)= choice.code + ' – ' + choice.label
-                                    p#dc-nace-hint Wenn kein Wirtschaftszweig passt, lassen Sie die Auswahl leer und klicken Sie auf „Weiter“.
-                                    button(type='submit', name='action', value='choose') Weiter
+                                    p#dc-nace-hint= text('vm/datacheck/search/selection-hint')
+                                    button(type='submit', name='action', value='choose')= text('vm/datacheck/search/continue')
                     when 'description'
-                        h1 Tätigkeit beschreiben
+                        h1= text('vm/datacheck/description/title')
                         form(method='post')
                             input(type='hidden', name='csrf', value=dc.csrf)
-                            label(for='dc-description') Wirtschaftlicher Schwerpunkt (Pflichtfeld)
+                            label(for='dc-description')= text('vm/datacheck/description/activity')
                             textarea#dc-description(name='description', rows='5', maxlength='2000', required)= dc.description
-                            button(type='submit', name='action', value='describe') Weiter
+                            button(type='submit', name='action', value='describe')= text('vm/datacheck/description/continue')
                     when 'summary'
                         include vm-data-check-summary
                     when 'submitted'
-                        h1 Vielen Dank
-                        p Ihre Rückmeldung wurde übermittelt.
+                        h1= text('vm/datacheck/submitted/title')
+                        p= text('vm/datacheck/submitted/message')
                     when 'already-submitted'
-                        h1 Rückmeldung bereits eingereicht
-                        p Für dieses Unternehmen liegt bereits eine Rückmeldung vor.
+                        h1= text('vm/datacheck/already-submitted/title')
+                        p= text('vm/datacheck/already-submitted/message')
                     default
-                        h1 Datencheck nicht verfügbar
+                        h1= text('vm/datacheck/unavailable/title')
             if dcFaqUrl
                 p.dc-help
-                    a(href=dcFaqUrl) Häufige Fragen zum Datencheck
+                    a(href=dcFaqUrl)= text('vm/datacheck/page/faq')
         if dcFooterLinks.length
             footer.dc-footer
-                nav.dc-shell.dc-footer__links(aria-label='Rechtliche Informationen')
+                nav.dc-shell.dc-footer__links(aria-label=text('vm/datacheck/page/legal'))
                     each item in dcFooterLinks
                         a(href=item.href)= item.label
