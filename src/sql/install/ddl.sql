@@ -25,7 +25,15 @@ create table if not exists vm_company_data (
     constraint fk_vm_company_nace foreign key (nace_code) references vm_nace_codes (code),
     constraint ck_vm_company_test check (is_test in (0, 1))
 ) ;
-
+alter table vm_company_data add (
+    strasse varchar(255), 
+    plz varchar(5),
+    ort varchar(255),
+    land varchar(255),
+    error_count tinyint(4) NOT NULL DEFAULT 0,
+    last_error_date datetime DEFAULT NULL,
+    status tinyint(4) NOT NULL DEFAULT 0  
+);
 create table if not exists vm_access_codes (
     pwgen_user	varchar(20),
     pwgen_id	varchar(20),
@@ -60,3 +68,9 @@ create table if not exists vm_company_data_response (
         or (decision = 'admin_confirm' and requested_nace_code is null and activity_description is null)
     )
 ) ;
+alter table vm_company_data_response add (
+    strasse varchar(255), 
+    plz varchar(5),
+    ort varchar(255),
+    land varchar(255) 
+);
