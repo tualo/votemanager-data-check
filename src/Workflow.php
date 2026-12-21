@@ -30,8 +30,11 @@ class Workflow
             $action = null;
         }
 
+        App::logger('votemanager-data-check')->info('Access code login attempt: ' . $login);
         if (App::configuration('votemanager-data-check', 'use_access_code', '1') == '0') {
             if (!isset($state['access_hash']) && $action === 'login') {
+                $login = self::text($post, 'access_code');
+                App::logger('votemanager-data-check')->info('Access code login attempt: ' . $login);
                 $login = self::text($post, 'access_code');
                 $state['company_id'] = $login;
                 $state['access_user'] = $login;
