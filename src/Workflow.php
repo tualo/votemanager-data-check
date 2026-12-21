@@ -72,6 +72,7 @@ class Workflow
         }
 
         if (!isset($state['access_hash'], $state['access_user'], $state['company_id'])) {
+            App::logger('votemanager-data-check')->info('Access code login required', $state);
             if ($action !== null) {
                 $view['error'] = 'vm/datacheck/login/error-login-required';
             }
@@ -89,15 +90,19 @@ class Workflow
                and (? = 0 or c.is_test = 1)',
             [$state['company_id'], $state['access_user'], $state['access_hash'], (int) $testMode]
         )->fetch_assoc();
+        App::logger('votemanager-data-check')->info('Company lookup', $state);
         if ($company === null || (
             isset($state['original_code']) && $state['original_code'] !== $company['code']
         )) {
+            App::logger('votemanager-data-check')->info('Company lookup failed or stale data', $state);
+
             $state = ['test_mode' => $testMode, 'csrf' => bin2hex(random_bytes(32))];
             $view['error'] = 'vm/datacheck/login/error-stale-data';
             $view['csrf'] = $state['csrf'];
             return $view;
         }
         if ($company['submitted'] !== null) {
+            App::logger('votemanager-data-check')->info('Company already submitted', $state);
             $state = [];
             return ['step' => 'already-submitted', 'error' => ''];
         }
