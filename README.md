@@ -118,21 +118,35 @@ Paket-DDL muss vorhanden sein. Registriere den Scope mit
 `install-sql-bsc-scopes --client=<mandant>` und gewähre
 `votemanager-data-check.convert-access-codes` nur dem zuständigen Administratorkonto.
 
-In der Browser-Konsole der angemeldeten Anwendung (bei Installation in einem
-Unterpfad die URL entsprechend ergänzen):
+Mit Bash, `curl` und `jq` (Host und gegebenenfalls Unterpfad ergänzen):
 
-```js
-await fetch('/votemanager-data-check/convert-access-codes', {
-    method: 'POST',
-    headers: { 'X-Data-Check-Migration': '1' },
-}).then(response => response.json());
+```bash
+url='https://<HOST>/votemanager-data-check/convert-access-codes'
+read -rs -p 'Session-Cookie (NAME=WERT): ' cookie
+printf '\n'
+args=()
+while true; do
+    response=$(curl --fail-with-body --silent --show-error --request POST \
+        --header 'X-Data-Check-Migration: 1' --cookie "$cookie" \
+        "${args[@]}" "$url") || { printf '%s\n' "$response" >&2; break; }
+    printf '%s\n' "$response"
+    jq -e '.success == true and has("next_after")' <<<"$response" >/dev/null || break
+    jq -e '.next_after == null' <<<"$response" >/dev/null && break
+    after=$(jq -er '.next_after | strings' <<<"$response") || break
+    args=(--data-urlencode "after=$after")
+done
+unset cookie
 ```
 
 Der Header darf für fremde Origins nicht per CORS freigegeben werden. Die Route
 überspringt leere Werte, erkannte Passwort-Hashes und bereits markierte Zeilen.
-Sie liefert bei Erfolg nur `success` und die Anzahl `converted`. Die Migration
-läuft in einer Transaktion; bei großen Beständen im Wartungsfenster starten,
-da bcrypt pro Zeile berechnet wird und die betroffenen Zeilen gesperrt bleiben.
+Pro Aufruf werden höchstens 25 Zeilen bearbeitet und separat bestätigt. Die
+Antwort enthält `success`, `converted` (Anzahl in diesem Block) und
+`next_after` (für das Formularfeld `after` im nächsten POST). Erst
+`next_after: null` bedeutet, dass der Durchlauf beendet ist; ein Block mit
+`converted: 0` kann trotzdem einen Folgeblock haben. Bei Fehlern bleiben
+früher bestätigte Blöcke erhalten. Ein Neustart ohne `after` ist möglich.
+Während der Migration keine Zugangscodes importieren oder ändern.
 Nach Abschluss die Scope-Berechtigung wieder entziehen.
 
 ### Testbetrieb und Freigabe

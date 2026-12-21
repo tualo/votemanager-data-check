@@ -11,6 +11,8 @@ use Tualo\Office\Basic\TualoApplication as App;
 
 class ConvertAccessCodes extends RouteWrapper
 {
+    private const BATCH_SIZE = 25;
+
     public static function scope(): string
     {
         return 'votemanager-data-check.convert-access-codes';
@@ -29,10 +31,19 @@ class ConvertAccessCodes extends RouteWrapper
                 return;
             }
 
+            $after = $_POST['after'] ?? null;
+            if ($after !== null && (!is_string($after) || !mb_check_encoding($after, 'UTF-8') || mb_strlen($after, 'UTF-8') > 64)) {
+                http_response_code(400);
+                App::result('msg', 'Ungültiger Fortsetzungspunkt.');
+                return;
+            }
+
             try {
                 $db = App::get('session')->getDB()?->mysqli
                     ?? throw new RuntimeException('Mandantendatenbank nicht verfügbar.');
-                App::result('converted', self::convert($db));
+                foreach (self::convert($db, $after) as $key => $value) {
+                    App::result($key, $value);
+                }
                 App::result('success', true);
             } catch (InvalidArgumentException $e) {
                 http_response_code(422);
@@ -48,30 +59,39 @@ class ConvertAccessCodes extends RouteWrapper
         }, ['post'], true, [], self::scope());
     }
 
-    public static function convert(\mysqli $db): int
+    /** @return array{converted: int, next_after: ?string} */
+    public static function convert(\mysqli $db, ?string $after = null): array
     {
         if (!$db->begin_transaction()) {
             throw new RuntimeException('Could not start access code migration');
         }
 
         try {
-            $rows = $db->query('select company_id, pwgen_hash from vm_access_codes
-                where coalesce(converted, 0) = 0 and pwgen_hash is not null
-                  and octet_length(pwgen_hash) > 0
-                order by company_id for update');
+            $where = $after === null ? '' : 'where company_id > ?';
+            $rows = $db->execute_query("select company_id, pwgen_hash, converted from vm_access_codes
+                $where order by company_id limit ? for update",
+                $after === null ? [self::BATCH_SIZE + 1] : [$after, self::BATCH_SIZE + 1]);
             if (!$rows instanceof \mysqli_result) {
                 throw new RuntimeException('Could not read access codes');
             }
 
+            $batch = $rows->fetch_all(MYSQLI_ASSOC);
+            $nextAfter = null;
+            if (count($batch) > self::BATCH_SIZE) {
+                array_pop($batch);
+                $nextAfter = $batch[array_key_last($batch)]['company_id'];
+            }
+
             $converted = 0;
-            foreach ($rows as $row) {
+            foreach ($batch as $row) {
                 $value = $row['pwgen_hash'];
-                if (password_get_info($value)['algo'] !== null
+                if ((int) $row['converted'] !== 0 || $value === null || $value === ''
+                    || password_get_info($value)['algo'] !== null
                     || preg_match('~^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$~D', $value) === 1) {
                     continue;
                 }
                 if (strlen($value) > 72 || str_contains($value, "\0")) {
-                    throw new InvalidArgumentException('Ein Zugangspasswort ist für bcrypt ungeeignet. Es wurde nichts geändert.');
+                    throw new InvalidArgumentException('Ein Zugangspasswort ist für bcrypt ungeeignet. Dieser Block wurde nicht gespeichert.');
                 }
 
                 if ($db->execute_query('update vm_access_codes set pwgen_hash = ?, converted = 1 where company_id = ?', [
@@ -85,7 +105,7 @@ class ConvertAccessCodes extends RouteWrapper
             if (!$db->commit()) {
                 throw new RuntimeException('Could not commit access code migration');
             }
-            return $converted;
+            return ['converted' => $converted, 'next_after' => $nextAfter];
         } catch (Throwable $e) {
             if (!$db->rollback()) {
                 throw new RuntimeException('Could not roll back access code migration', 0, $e);

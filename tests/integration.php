@@ -63,20 +63,27 @@ foreach ($testCredentials as $companyId => [$username, $pwgenId, $password]) {
 }
 
 $existingHash = $sql->query("select pwgen_hash from vm_access_codes where company_id = 'confirm'")->fetch_row()[0];
+for ($i = 1; $i <= 25; $i++) {
+    $companyId = sprintf('batch-%02d', $i);
+    $sql->execute_query("insert into vm_company_data (id, nace_code, is_test) values (?, '02.02', 1)", [$companyId]);
+    $sql->execute_query('insert into vm_access_codes (id, company_id, pwgen_hash) values (?, ?, ?)', [$companyId, $companyId, $existingHash]);
+}
 $sql->execute_query("update vm_access_codes set pwgen_hash = ?, converted = null where company_id = 'change'", [$testCredentials['change'][2]]);
 $sql->execute_query("update vm_access_codes set pwgen_hash = ? where company_id = 'real'", [str_repeat('x', 73)]);
+$firstBatch = ConvertAccessCodes::convert($sql);
+expect($firstBatch === ['converted' => 0, 'next_after' => 'batch-25'], 'An unchanged batch must still advance without processing the next row');
 try {
-    ConvertAccessCodes::convert($sql);
+    ConvertAccessCodes::convert($sql, $firstBatch['next_after']);
     throw new RuntimeException('Migration accepted a password exceeding the bcrypt limit');
 } catch (InvalidArgumentException) {
     expect($sql->query("select pwgen_hash from vm_access_codes where company_id = 'change'")->fetch_row()[0] === $testCredentials['change'][2], 'Failed migration did not roll back earlier writes');
 }
 $sql->execute_query("update vm_access_codes set pwgen_hash = ? where company_id = 'real'", [password_hash($testCredentials['real'][2], PASSWORD_BCRYPT)]);
-expect(ConvertAccessCodes::convert($sql) === 1, 'Expected one plaintext access code to be migrated');
+expect(ConvertAccessCodes::convert($sql, $firstBatch['next_after']) === ['converted' => 1, 'next_after' => null], 'Expected one plaintext access code in the final batch');
 $migrated = $sql->query("select pwgen_hash, converted from vm_access_codes where company_id = 'change'")->fetch_assoc();
 expect((int) $migrated['converted'] === 1 && password_verify($testCredentials['change'][2], $migrated['pwgen_hash']), 'Migrated access code does not verify');
 expect($sql->query("select pwgen_hash from vm_access_codes where company_id = 'confirm'")->fetch_row()[0] === $existingHash, 'Existing hash was changed');
-expect(ConvertAccessCodes::convert($sql) === 0, 'Migration is not repeatable');
+expect(ConvertAccessCodes::convert($sql, $firstBatch['next_after']) === ['converted' => 0, 'next_after' => null], 'Repeating a finished batch must not change anything');
 
 $pug = new Pug(['basedir' => __DIR__ . '/../src/Templates']);
 $check = CheckAccess::register()['function'];
