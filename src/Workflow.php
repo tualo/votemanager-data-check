@@ -42,6 +42,7 @@ class Workflow
                 $state['access_hash'] = hash('sha256', $login);
                 $state['step'] = 'review';
                 $state['csrf'] = $view['csrf'] = bin2hex(random_bytes(32));
+                App::logger('votemanager-data-check')->info('Access code login successful', $state);
                 $action = null;
             }
         } else {
