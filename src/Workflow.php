@@ -18,6 +18,7 @@ class Workflow
 
     public function handle(?array $post, array &$state, callable $checkAccess, bool $testMode): array
     {
+        App::logger('votemanager-data-check')->info('state: ' . ($state['test_mode'] ?? ''));
         if (($state['test_mode'] ?? null) !== $testMode) {
             $state = ['test_mode' => $testMode];
         }
