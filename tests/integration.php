@@ -4,6 +4,7 @@ use Pug\Pug;
 use Tualo\Office\Basic\MYSQL\Database;
 use Tualo\Office\VoteManagerDataCheck\Commands\Setup;
 use Tualo\Office\VoteManagerDataCheck\Pug\CheckAccess;
+use Tualo\Office\VoteManagerDataCheck\Routes\ConvertAccessCodes;
 use Tualo\Office\VoteManagerDataCheck\Workflow;
 
 if ($argc !== 3 || !getenv('DC_TEST_DB_PASSWORD')) {
@@ -60,6 +61,22 @@ foreach ($testCredentials as $companyId => [$username, $pwgenId, $password]) {
         [$username, $pwgenId, password_hash($password, PASSWORD_BCRYPT), $companyId, $companyId]
     );
 }
+
+$existingHash = $sql->query("select pwgen_hash from vm_access_codes where company_id = 'confirm'")->fetch_row()[0];
+$sql->execute_query("update vm_access_codes set pwgen_hash = ?, converted = null where company_id = 'change'", [$testCredentials['change'][2]]);
+$sql->execute_query("update vm_access_codes set pwgen_hash = ? where company_id = 'real'", [str_repeat('x', 73)]);
+try {
+    ConvertAccessCodes::convert($sql);
+    throw new RuntimeException('Migration accepted a password exceeding the bcrypt limit');
+} catch (InvalidArgumentException) {
+    expect($sql->query("select pwgen_hash from vm_access_codes where company_id = 'change'")->fetch_row()[0] === $testCredentials['change'][2], 'Failed migration did not roll back earlier writes');
+}
+$sql->execute_query("update vm_access_codes set pwgen_hash = ? where company_id = 'real'", [password_hash($testCredentials['real'][2], PASSWORD_BCRYPT)]);
+expect(ConvertAccessCodes::convert($sql) === 1, 'Expected one plaintext access code to be migrated');
+$migrated = $sql->query("select pwgen_hash, converted from vm_access_codes where company_id = 'change'")->fetch_assoc();
+expect((int) $migrated['converted'] === 1 && password_verify($testCredentials['change'][2], $migrated['pwgen_hash']), 'Migrated access code does not verify');
+expect($sql->query("select pwgen_hash from vm_access_codes where company_id = 'confirm'")->fetch_row()[0] === $existingHash, 'Existing hash was changed');
+expect(ConvertAccessCodes::convert($sql) === 0, 'Migration is not repeatable');
 
 $pug = new Pug(['basedir' => __DIR__ . '/../src/Templates']);
 $check = CheckAccess::register()['function'];

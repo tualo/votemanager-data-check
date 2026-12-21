@@ -110,6 +110,31 @@ Die Tabellen sind nicht als öffentliche Datasets registriert. Rückmeldungen
 werden über einen berechtigten mandantenspezifischen Datenbankzugang ausgewertet.
 Das Absenden verändert keine Unternehmensstammdaten und löst keine E-Mail aus.
 
+### Vorhandene Klartext-Zugangspasswörter migrieren
+
+`POST /votemanager-data-check/convert-access-codes` migriert `vm_access_codes`
+im Mandanten der angemeldeten Sitzung. Die Spalte `converted` aus dem
+Paket-DDL muss vorhanden sein. Registriere den Scope mit
+`install-sql-bsc-scopes --client=<mandant>` und gewähre
+`votemanager-data-check.convert-access-codes` nur dem zuständigen Administratorkonto.
+
+In der Browser-Konsole der angemeldeten Anwendung (bei Installation in einem
+Unterpfad die URL entsprechend ergänzen):
+
+```js
+await fetch('/votemanager-data-check/convert-access-codes', {
+    method: 'POST',
+    headers: { 'X-Data-Check-Migration': '1' },
+}).then(response => response.json());
+```
+
+Der Header darf für fremde Origins nicht per CORS freigegeben werden. Die Route
+überspringt leere Werte, erkannte Passwort-Hashes und bereits markierte Zeilen.
+Sie liefert bei Erfolg nur `success` und die Anzahl `converted`. Die Migration
+läuft in einer Transaktion; bei großen Beständen im Wartungsfenster starten,
+da bcrypt pro Zeile berechnet wird und die betroffenen Zeilen gesperrt bleiben.
+Nach Abschluss die Scope-Berechtigung wieder entziehen.
+
 ### Testbetrieb und Freigabe
 
 Das Login-Formular erwartet einen 13-stelligen String: zuerst den

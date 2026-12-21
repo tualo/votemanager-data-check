@@ -34,6 +34,8 @@ alter table vm_company_data add (
     last_error_date datetime DEFAULT NULL,
     status tinyint(4) NOT NULL DEFAULT 0  
 );
+
+
 create table if not exists vm_access_codes (
     pwgen_user	varchar(20),
     pwgen_id	varchar(20),
@@ -45,6 +47,9 @@ create table if not exists vm_access_codes (
     constraint uq_vm_access_codes_pwgen_id unique (pwgen_id),
     constraint fk_vm_access_company foreign key (company_id) references vm_company_data (id)
 ) ;
+
+alter table vm_access_codes add column if not exists converted tinyint default 0;
+
 
 create table if not exists vm_company_data_response (
     company_id varchar(64) not null,
