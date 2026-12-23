@@ -1,5 +1,12 @@
 include vm-data-check-config
 - var dc = vm_data_check(check_access, dcTestMode)
+if dc.mailData
+    if filter_var(dcMailFrom, FILTER_VALIDATE_EMAIL) !== false && filter_var(dcMailRecipient, FILTER_VALIDATE_EMAIL) !== false
+        - var dcMailHtml = cms.pug().render('vm-data-check-mail', { response: dc.mailData })
+        - var dcMailText = strip_tags(dcMailHtml)
+        - cms.spoolerHtml(dcMailSubject, dcMailFrom, dcMailRecipient, dcMailText, dcMailHtml)
+    else
+        - dc.error = text('vm/datacheck/mail/error-not-configured')
 doctype html
 html(lang='de')
     head
@@ -10,13 +17,16 @@ html(lang='de')
             link(rel='stylesheet', href=stylin)
 
     body.dc
-        header.dc-header
+        //- header.dc-header
             .dc-shell.dc-header__inner
                 if dcLogoUrl
                     img.dc-logo(src=dcLogoUrl, alt=dcLogoAlt)
                 else if dcOrganisation
                     span= dcOrganisation
                 span= dcTitle
+        include vm-data-check-header
+        //-b !{dc.step}
+        //-pre=print_r(dc,true)
         main.dc-shell.dc-main
             section.dc-card
                 p.dc-eyebrow= dcEyebrow
@@ -29,18 +39,38 @@ html(lang='de')
                         form(method='post')
                             input(type='hidden', name='csrf', value=dc.csrf)
                             label(for='dc-code')= text('vm/datacheck/login/access-code')
-                            input#dc-code(type='password', name='access_code', required, maxlength='128', autocomplete='off', spellcheck='false')
+                            input#dc-code(type='text', name='access_code', required, maxlength='128', autocomplete='off', spellcheck='false')
                             button(type='submit', name='action', value='login')= text('vm/datacheck/login/submit')
                     when 'review'
                         h1= text('vm/datacheck/review/title')
-
+                        p.dc-value-text= text('vm/datacheck/review/stored-information')
+                        .dc-value
+                            .dc-columns
+                                .dc-value-text Firma 
+                                div
+                                    span !{dc.firma_1}
+                                    br
+                                    span !{dc.firma_1}
+                                    br
+                                    span !{dc.firma_1}
+                                    br
+                                    span !{dc.firma_1}
+                            .dc-columns
+                                .dc-value-text Strasse/Hausnummer
+                                div
+                                    span !{dc.strasse}
+                            .dc-columns
+                                .dc-value-text PLZ/Ort
+                                div
+                                    span !{dc.plz} !{dc.ort}
+                        br    
                         if dcSelectMethod == 'wgwb'
                             p.dc-value-text= text('vm/datacheck/review/stored-activity')
                             p.dc-value= dc.original
                             - var wahlgruppe = dstable('wahlgruppe').g()
                             each record in wahlgruppe
                                 if dc.wahlgruppe==record.id
-                                    p.dc-value-text= text('vm/datacheck/review/election-group')
+                                    p.dc-value-text !{textMarkdown('vm/datacheck/review/election-group')}
                                     p.dc-value= record.name
 
 
@@ -51,7 +81,7 @@ html(lang='de')
                                     p.dc-value= record.name
                         else
                             p.dc-value-text= text('vm/datacheck/review/stored-activity')
-                            p.dc-value= dc.original
+                            p.dc-value= dc.original 
 
                         form(method='post')
                             
@@ -69,7 +99,8 @@ html(lang='de')
                                         input(type='radio', name='decision', value='closed')
                                         span= text('vm/datacheck/review/closed')
                             button(type='submit', name='action', value='review')= text('vm/datacheck/review/continue')
-                    
+                        br
+                        p.dc-value-text= text('vm/datacheck/review/will_send_email')
                     when 'search'
                         if dcSelectMethod == 'wgwb' 
                             form(method='post')
@@ -125,6 +156,7 @@ html(lang='de')
                     when 'summary'
                         include vm-data-check-summary
                     when 'submitted'
+                        include vm-data-check-mail
                         h1= text('vm/datacheck/submitted/title')
                         p= text('vm/datacheck/submitted/message')
                     when 'already-submitted'
@@ -135,8 +167,9 @@ html(lang='de')
             if dcFaqUrl
                 p.dc-help
                     a(href=dcFaqUrl)= text('vm/datacheck/page/faq')
-        if dcFooterLinks.length
+        //- if dcFooterLinks.length
             footer.dc-footer
                 nav.dc-shell.dc-footer__links(aria-label=text('vm/datacheck/page/legal'))
                     each item in dcFooterLinks
                         a(href=item.href)= item.label
+        include vm-data-check-footer

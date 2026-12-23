@@ -23,6 +23,18 @@ h1= text('vm/datacheck/summary/title')
                 p.dc-value= dc.original
 
         else if dc.decision == 'change'
+            //- p.dc-value-text= text('vm/datacheck/summary/stored-activity')
+            //- p.dc-value= dc.original
+            - var wahlgruppe = dstable('wahlgruppe').g()
+            each record in wahlgruppe
+                if dc.wahlgruppe==record.id
+                    p.dc-value-text= text('vm/datacheck/summary/election-group')
+                    p.dc-value= record.name
+            - var wahlbezirk = dstable('wahlbezirk').f('kurzbezeichnung','!=','').g()
+            each record in wahlbezirk
+                if dc.wahlbezirk==record.id
+                    p.dc-value-text= text('vm/datacheck/summary/election-district')
+                    p.dc-value= record.name        
             p= text('vm/datacheck/summary/change')
             p.dc-value= dc.proposal
         else

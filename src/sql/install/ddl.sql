@@ -79,3 +79,8 @@ alter table vm_company_data_response add (
     ort varchar(255),
     land varchar(255) 
 );
+
+alter table vm_company_data_response add (
+    wahlgruppe integer default 0,
+    wahlbezirk integer default 0
+);

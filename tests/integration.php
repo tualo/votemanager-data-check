@@ -31,7 +31,7 @@ $sql->query('create table tualocms_page (
     foreign key (pug_file) references ds_pug_templates (id)
 )');
 Setup::install($db, false);
-expect((int) $sql->query('select count(*) from ds_pug_templates')->fetch_row()[0] === 3, 'Pug templates installed');
+expect((int) $sql->query('select count(*) from ds_pug_templates')->fetch_row()[0] === 4, 'Pug templates installed');
 expect($sql->query('select path from tualocms_page')->fetch_row()[0] === '/datencheck', 'CMS page installed');
 $sql->query("update ds_pug_templates set template = 'custom' where id = 'vm-data-check-config'");
 $sql->query("update scss set content = 'custom'");
@@ -48,12 +48,17 @@ $sql->query("insert into vm_nace_codes values ('01.01', 'Landwirtschaft'), ('02.
 $sql->query("insert into vm_company_data (id, nace_code, is_test) values
     ('confirm', '01.01', 1), ('change', '01.01', 1), ('free', '01.01', 1),
     ('closed', '01.01', 1), ('real', '01.01', 0)");
+$sql->query("update vm_company_data set wahlgruppe = 12, wahlbezirk = 34 where id = 'confirm'");
+$sql->query("update vm_company_data set
+    firma_1 = 'Muster GmbH', firma_2 = 'Gebäude A', firma_3 = 'Abteilung 1', firma_4 = 'Zusatz',
+    strasse = 'Beispielstraße 1', plz = '12345', ort = 'Musterstadt'
+    where id = 'confirm'");
 $testCredentials = [
-    'confirm' => ['CONFIRM1', 'ID000001', 'AB123'],
-    'change' => ['CHANGE01', 'ID000002', 'CD456'],
-    'free' => ['FREE0001', 'ID000003', 'EF789'],
-    'closed' => ['CLOSED01', 'ID000004', 'GH234'],
-    'real' => ['REAL0001', 'ID000005', 'JK567'],
+    'confirm' => ['CONFIRM', 'ID000001', 'AB123'],
+    'change' => ['CHANGE', 'ID000002', 'CD456'],
+    'free' => ['FREE00', 'ID000003', 'EF789'],
+    'closed' => ['CLOSE', 'ID000004', 'GH234'],
+    'real' => ['REAL0', 'ID000005', 'JK567'],
 ];
 foreach ($testCredentials as $companyId => [$username, $pwgenId, $password]) {
     $sql->execute_query(
@@ -109,18 +114,32 @@ $contact = [
 ];
 
 $request(null, false);
-expect($request(['action' => 'login', 'access_code' => $login('confirm')], false)['step'] === 'review', 'Valid credentials did not grant access');
+$view = $request(['action' => 'login', 'access_code' => $login('confirm')], false);
+expect($view['step'] === 'review', 'Valid credentials did not grant access');
+expect(
+    array_intersect_key($view, array_flip(['firma_1', 'firma_2', 'firma_3', 'firma_4', 'strasse', 'plz', 'ort']))
+        === [
+            'firma_1' => 'Muster GmbH',
+            'firma_2' => 'Gebäude A',
+            'firma_3' => 'Abteilung 1',
+            'firma_4' => 'Zusatz',
+            'strasse' => 'Beispielstraße 1',
+            'plz' => '12345',
+            'ort' => 'Musterstadt',
+        ],
+    'Company identity fields were not returned in the view'
+);
 expect(!in_array($testCredentials['confirm'][2], $state, true), 'Plaintext password was stored in session');
 expect(strlen($state['access_hash']) === 64, 'Session did not store only a credential fingerprint');
 $state = [];
 $request(null, true);
 $view = $request();
-expect(str_contains($render($view), 'Benutzername und Passwort (13 Zeichen)'), 'Login form rendered');
+expect(str_contains($render($view), 'Zugangscode'), 'Login form rendered');
 foreach ([
     'UNKNOWN1AB123',
     $testCredentials['confirm'][0] . 'ZZ999',
     $testCredentials['real'][0] . $testCredentials['real'][2],
-    substr($login('confirm'), 0, 12),
+    substr($login('confirm'), 0, 11),
 ] as $invalid) {
     expect($request(['action' => 'login', 'access_code' => $invalid])['step'] === 'login', 'Invalid credentials were accepted');
 }
@@ -130,6 +149,16 @@ expect($request(['action' => 'login', 'access_code' => $login('real')], false)['
 $state = [];
 $request(null, true);
 expect($request(['action' => 'login', 'access_code' => 'confirm1', 'csrf' => 'bad'])['step'] === 'login', 'Invalid CSRF refused');
+$state = [];
+$request(null, true);
+$request(['action' => 'login', 'access_code' => $login('confirm')]);
+$request(['action' => 'review', 'decision' => 'change']);
+$invalidElectionChoice = $request(['action' => 'choose', 'wg' => 'invalid', 'wb' => '34']);
+expect(
+    $invalidElectionChoice['step'] === 'search' && $invalidElectionChoice['error'] !== '',
+    'Invalid election group or district was accepted'
+);
+$state = [];
 
 foreach (['confirm' => 'confirm', 'change' => 'change', 'free' => 'change', 'closed' => 'closed'] as $id => $decision) {
     $request();
@@ -159,11 +188,30 @@ foreach (['confirm' => 'confirm', 'change' => 'change', 'free' => 'change', 'clo
     expect($invalidEmail['step'] === 'summary' && $invalidEmail['error'] !== '', 'Invalid email refused');
     $view = $request(['action' => 'submit'] + $contact);
     expect($state === [] && $view['step'] === 'submitted' && str_contains($render($view), 'Vielen Dank'), 'Response saved');
+    if ($decision === 'change') {
+        expect(
+            ($view['mailData']['decision'] ?? null) === 'change'
+                && ($view['mailData']['company_id'] ?? null) === $id,
+            'Stored change response was not made available to its email template'
+        );
+        $mailHtml = $pug->renderFile('vm-data-check-mail', ['response' => $view['mailData']]);
+        expect(
+            str_contains($mailHtml, $id) && str_contains($mailHtml, $contact['email']),
+            'Change email template did not render stored response data'
+        );
+    } else {
+        expect(!isset($view['mailData']), 'A non-change response was made available for email');
+    }
     $request();
     $view = $request(['action' => 'login', 'access_code' => $login($id)]);
     expect($view['step'] === 'already-submitted', 'Another response cannot be entered');
 }
 
+$savedElectionData = $sql->query("select wahlgruppe, wahlbezirk from vm_company_data_response where company_id = 'confirm'")->fetch_assoc();
+expect(
+    (int) $savedElectionData['wahlgruppe'] === 12 && (int) $savedElectionData['wahlbezirk'] === 34,
+    'Election group and district were not stored'
+);
 $rows = $sql->query('select company_id, decision, original_nace_code, requested_nace_code, activity_description, phone
     from vm_company_data_response order by company_id')->fetch_all();
 expect($rows === [

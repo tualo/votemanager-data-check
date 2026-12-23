@@ -1,0 +1,60 @@
+doctype html
+html(lang='de')
+    head
+        meta(charset='utf-8')
+        title= 'Änderungsrückmeldung zum Datencheck'
+    body
+        h1= 'Änderungsrückmeldung zum Datencheck'
+        table
+            tbody
+                tr
+                    th(scope='row') Unternehmenskennung
+                    td= response.company_id
+                tr
+                    th(scope='row') Entscheidung
+                    td= response.decision
+                tr
+                    th(scope='row') Bisheriger Wirtschaftszweig
+                    td= response.original_nace_code
+                tr
+                    th(scope='row') Gewünschter Wirtschaftszweig
+                    td= response.requested_nace_code || '–'
+                tr
+                    th(scope='row') Beschreibung
+                    td= response.activity_description || '–'
+                tr
+                    th(scope='row') Wahlgruppe
+                    td= response.wahlgruppe
+                tr
+                    th(scope='row') Wahlbezirk
+                    td= response.wahlbezirk
+                tr
+                    th(scope='row') Vorname
+                    td= response.first_name
+                tr
+                    th(scope='row') Nachname
+                    td= response.last_name
+                tr
+                    th(scope='row') Funktion
+                    td= response.company_role
+                tr
+                    th(scope='row') Telefon
+                    td= response.phone || '–'
+                tr
+                    th(scope='row') E-Mail
+                    td= response.email
+                tr
+                    th(scope='row') Straße
+                    td= response.strasse || '–'
+                tr
+                    th(scope='row') PLZ
+                    td= response.plz || '–'
+                tr
+                    th(scope='row') Ort
+                    td= response.ort || '–'
+                tr
+                    th(scope='row') Land
+                    td= response.land || '–'
+                tr
+                    th(scope='row') Eingegangen am
+                    td= response.submitted_at

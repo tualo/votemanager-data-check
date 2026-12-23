@@ -116,10 +116,10 @@ available_ids=$(run_sql -e "
 available_usernames=$(run_sql -e "
     SELECT COUNT(*)
     FROM pwgen_precalc
-    WHERE name = 'username8' AND length = 8 AND used = 0;")
+    WHERE name = 'username7' AND length = 7 AND used = 0;")
 if [[ ! "$available_ids" =~ ^[0-9]+$ || ! "$available_usernames" =~ ^[0-9]+$ ]] \
     || (( available_ids < count || available_usernames < count )); then
-    printf 'pwgen_precalc enthält nicht genügend unbenutzte Werte für %s Testdatensätze (userid8: %s, username8: %s).\n' \
+    printf 'pwgen_precalc enthält nicht genügend unbenutzte Werte für %s Testdatensätze (userid8: %s, username7: %s).\n' \
         "$count" "$available_ids" "$available_usernames" >&2
     exit 1
 fi
@@ -138,7 +138,7 @@ cleanup() {
             UPDATE pwgen_precalc p
             JOIN vm_access_codes a
               ON (p.name = 'userid8' AND p.length = 8 AND p.random = a.pwgen_id)
-              OR (p.name = 'username8' AND p.length = 8 AND p.random = a.pwgen_user)
+              OR (p.name = 'username7' AND p.length = 7 AND p.random = a.pwgen_user)
             SET p.used = 0
             WHERE a.company_id LIKE '${prefix}-%' AND p.used = 1;
             DELETE FROM vm_access_codes WHERE company_id LIKE '${prefix}-%';
@@ -176,7 +176,7 @@ company_ids=()
         printf "INSERT INTO vm_access_codes (id, company_id) VALUES ('%s', '%s');\n" "$company_id" "$company_id"
     done
     printf "CALL setPWGenRandom('vm_access_codes','userid8',8,'pwgen_id');\n"
-    printf "CALL setPWGenRandom('vm_access_codes','username8',8,'pwgen_user');\n"
+    printf "CALL setPWGenRandom('vm_access_codes','username7',7,'pwgen_user');\n"
     for ((i = 0; i < count; i++)); do
         printf "UPDATE vm_access_codes SET pwgen_hash = '%s' WHERE company_id = '%s';\n" \
             "${hashes[$i]}" "${company_ids[$i]}"

@@ -49,13 +49,16 @@ class Workflow
 
             if (!isset($state['access_hash']) && $action === 'login') {
                 $login = self::text($post, 'access_code');
-                $credentials = strlen($login) === 13 ? $checkAccess($this->db, $login, $testMode) : null;
+                $loginLength = mb_strlen($login);
+                $credentials = $loginLength >= 7 && $loginLength <= 12
+                    ? $checkAccess($this->db, $login, $testMode)
+                    : null;
                 if (
                     !is_array($credentials)
                     || !is_string($credentials['company_id'] ?? null)
                     || $credentials['company_id'] === ''
                     || !is_string($credentials['pwgen_user'] ?? null)
-                    || strlen($credentials['pwgen_user']) !== 8
+                    || $credentials['pwgen_user'] === ''
                     || !is_string($credentials['pwgen_hash'] ?? null)
                     || $credentials['pwgen_hash'] === ''
                 ) {
@@ -80,7 +83,7 @@ class Workflow
         }
 
         $company = $this->db->execute_query(
-            'select c.id,c.wahlbezirk,c.wahlgruppe, n.code, n.label, r.company_id as submitted
+            'select c.id,c.wahlbezirk,c.wahlgruppe, c.firma_1,  c.firma_2, c.firma_3, c.firma_4,  c.strasse,  c.plz, c.ort,  n.code, n.label, r.company_id as submitted
              from vm_access_codes a
              join vm_company_data c on c.id = a.company_id
              join vm_nace_codes n on n.code = c.nace_code
@@ -108,9 +111,18 @@ class Workflow
         }
         $state['company_id'] = $company['id'];
         $state['original_code'] = $company['code'];
+        $state['wahlgruppe'] ??= $company['wahlgruppe'];
+        $state['wahlbezirk'] ??= $company['wahlbezirk'];
         $view['original'] = $company['label'] . ' (' . $company['code'] . ')';
-        $view['wahlbezirk'] = $company['wahlbezirk'];
-        $view['wahlgruppe'] = $company['wahlgruppe'];
+        $view['wahlbezirk'] = $state['wahlbezirk'];
+        $view['wahlgruppe'] = $state['wahlgruppe'];
+        $view['firma_1'] = $company['firma_1'];
+        $view['firma_2'] = $company['firma_2'];
+        $view['firma_3'] = $company['firma_3'];
+        $view['firma_4'] = $company['firma_4'];
+        $view['strasse'] = $company['strasse'];
+        $view['plz'] = $company['plz'];
+        $view['ort'] = $company['ort'];
 
         $allowedActions = match ($state['step']) {
             'review' => ['review'],
@@ -145,18 +157,43 @@ class Workflow
                         $view['error'] = 'vm/datacheck/search/error-query-too-long';
                     }
                 } elseif ($action === 'choose') {
-                    $code = self::text($post, 'nace_code');
-                    if ($code === '') {
-                        $state['step'] = 'description';
-                    } elseif (mb_strlen($code) <= 16 && ($choice = $this->db->execute_query(
-                        'select code, label from vm_nace_codes where code = ?',
-                        [$code]
-                    )->fetch_assoc()) !== null) {
-                        $state['requested_code'] = $choice['code'];
-                        $state['requested_label'] = $choice['label'];
-                        $state['step'] = 'summary';
+                    if (array_key_exists('wg', $post ?? []) || array_key_exists('wb', $post ?? [])) {
+                        $wahlgruppe = filter_var(
+                            self::text($post ?? [], 'wg'),
+                            FILTER_VALIDATE_INT,
+                            ['options' => ['min_range' => 1]]
+                        );
+                        $wahlbezirk = filter_var(
+                            self::text($post ?? [], 'wb'),
+                            FILTER_VALIDATE_INT,
+                            ['options' => ['min_range' => 1]]
+                        );
+                        if ($wahlgruppe === false || $wahlbezirk === false) {
+                            $view['error'] = 'vm/datacheck/search/error-invalid-election-choice';
+                        } elseif ($this->db->execute_query(
+                            'select 1 from view_vm_wg_wz_combies where wg_id = ? and wz_id = ? limit 1',
+                            [$wahlgruppe, $wahlbezirk]
+                        )->fetch_assoc() === null) {
+                            $view['error'] = 'vm/datacheck/search/error-invalid-election-choice';
+                        } else {
+                            $state['wahlgruppe'] = $wahlgruppe;
+                            $state['wahlbezirk'] = $wahlbezirk;
+                            $state['step'] = 'description';
+                        }
                     } else {
-                        $view['error'] = 'vm/datacheck/search/error-invalid-activity';
+                        $code = self::text($post ?? [], 'nace_code');
+                        if ($code === '') {
+                            $state['step'] = 'description';
+                        } elseif (mb_strlen($code) <= 16 && ($choice = $this->db->execute_query(
+                            'select code, label from vm_nace_codes where code = ?',
+                            [$code]
+                        )->fetch_assoc()) !== null) {
+                            $state['requested_code'] = $choice['code'];
+                            $state['requested_label'] = $choice['label'];
+                            $state['step'] = 'summary';
+                        } else {
+                            $view['error'] = 'vm/datacheck/search/error-invalid-activity';
+                        }
                     }
                 }
                 break;
@@ -191,11 +228,29 @@ class Workflow
                     }
                     if ($view['error'] === '') {
                         $step = $this->submit($state, $contact, $testMode);
+                        $mailData = null;
+                        if ($step === 'submitted' && $state['decision'] === 'change') {
+                            $mailData = $this->db->execute_query(
+                                'select company_id, decision, original_nace_code, requested_nace_code,
+                                        activity_description, first_name, last_name, company_role, phone, email,
+                                        submitted_at, strasse, plz, ort, land, wahlgruppe, wahlbezirk
+                                 from vm_company_data_response
+                                 where company_id = ? and decision = ?',
+                                [$state['company_id'], 'change']
+                            )->fetch_assoc();
+                            if ($mailData === null) {
+                                throw new \RuntimeException('Saved change response could not be loaded for email');
+                            }
+                        }
                         $state = [];
-                        return [
+                        $result = [
                             'step' => $step,
                             'error' => $step === 'unavailable' ? 'vm/datacheck/unavailable/error-data-changed' : '',
                         ];
+                        if ($mailData !== null) {
+                            $result['mailData'] = $mailData;
+                        }
+                        return $result;
                     }
                 }
                 break;
@@ -229,14 +284,16 @@ class Workflow
         try {
             $ok = $this->db->execute_query(
                 'insert into vm_company_data_response
-                 (company_id, original_nace_code, decision, requested_nace_code, activity_description,
+                 (company_id, original_nace_code, wahlgruppe, wahlbezirk, decision, requested_nace_code, activity_description,
                   first_name, last_name, company_role, phone, email)
-                 select c.id, c.nace_code, ?, ?, ?, ?, ?, ?, ?, ?
+                 select c.id, c.nace_code, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                  from vm_access_codes a join vm_company_data c on c.id = a.company_id
                  where a.company_id = ? and a.pwgen_user = ?
                    and unhex(sha2(a.pwgen_hash, 256)) = unhex(?)
                    and c.id = ? and c.nace_code = ? and (? = 0 or c.is_test = 1)',
                 [
+                    $state['wahlgruppe'] ?? null,
+                    $state['wahlbezirk'] ?? null,
                     $state['decision'],
                     $state['requested_code'] ?? null,
                     $state['description'] ?? null,

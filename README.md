@@ -64,6 +64,12 @@ Seitenpfad; bei einer eigenen Rewrite-Regel müssen die Einträge in `dcStyleshe
 zur Sass-Route passen. Optional gibt es ein
 [IHK24-Theme mit Pug-Beispielen für Header und Footer](dev-docs/ihk24-theme.md).
 
+Für Änderungsrückmeldungen (`decision = 'change'`) wird die E-Mail-Vorlage
+`vm-data-check-mail` verwendet. Vor dem produktiven Einsatz `dcMailRecipient`
+und `dcMailFrom` im Template `vm-data-check-config` mit gültigen Adressen
+belegen. Der Versand läuft über den CMS-Mail-Spooler und setzt dessen
+Mandanten-Mailkonfiguration voraus.
+
 ### Daten befüllen
 
 | Tabelle | Felder und Zweck |
@@ -87,7 +93,7 @@ wie im PWGen-Client ein zufälliges 5-stelliges Passwort mit bcrypt (cost 10)
 gehasht. Das Skript gibt `company_id`, `pwgen_id`, `pwgen_user` und das
 Klartext-Testpasswort nach erfolgreichem Einfügen im Terminal aus. Diese Ausgabe
 vertraulich behandeln. Dafür müssen `setPWGenRandom` und `pwgen_precalc` mit
-genügend unbenutzten Einträgen für `userid8` und `username8` verfügbar sein.
+genügend unbenutzten Einträgen für `userid8` und `username7` verfügbar sein.
 Das Skript bricht ab, wenn vorhandene Zugangszeilen noch leere `pwgen_id`- oder
 `pwgen_user`-Werte haben, damit die Prozedur keine bestehenden Zeilen verändert.
 Die Anzahl ist als Parameter von 1 bis 500 einstellbar. Vorher muss der
@@ -151,8 +157,8 @@ Nach Abschluss die Scope-Berechtigung wieder entziehen.
 
 ### Testbetrieb und Freigabe
 
-Das Login-Formular erwartet einen 13-stelligen String: zuerst den
-`pwgen_user` (8 Zeichen), direkt gefolgt vom Klartext-Passwort (5 Zeichen).
+Das Login-Formular erwartet einen 7- bis 12-stelligen String: zuerst den
+`pwgen_user` (2 bis 7 Zeichen), direkt gefolgt vom Klartext-Passwort (5 Zeichen).
 `check_access` prüft das Passwort mit `password_verify` gegen `pwgen_hash`;
 Klartext-Passwörter werden nicht in der Session gespeichert; die Session hält
 nur einen Fingerprint des bcrypt-Hashes. Bei aktiviertem `dcTestMode` werden

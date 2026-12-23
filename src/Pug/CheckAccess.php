@@ -19,12 +19,13 @@ class CheckAccess implements IPUGFunction
      */
     public static function check(\mysqli $db, string $login, bool $testMode): ?array
     {
-        if (strlen($login) !== 13) {
+        $loginLength = mb_strlen($login);
+        if ($loginLength < 7 || $loginLength > 12) {
             return null;
         }
 
-        $username = substr($login, 0, 8);
-        $password = substr($login, 8, 5);
+        $username = mb_substr($login, 0, -5);
+        $password = mb_substr($login, -5);
         $row = $db->execute_query(
             'select a.company_id, a.pwgen_user, a.pwgen_hash from vm_access_codes a
              join vm_company_data c on c.id = a.company_id
@@ -36,7 +37,8 @@ class CheckAccess implements IPUGFunction
         if (
             $row === null
             || !is_string($row['pwgen_user'])
-            || strlen($row['pwgen_user']) !== 8
+            || mb_strlen($row['pwgen_user']) < 2
+            || mb_strlen($row['pwgen_user']) > 7
             || !is_string($row['pwgen_hash'])
             || !password_verify($password, $row['pwgen_hash'])
         ) {
